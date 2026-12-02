@@ -3330,7 +3330,10 @@ module.exports = {
         {
           "id": "a",
           "text": "你组织人挖深塘心",
-          "consequence": "挖出一点渗水，够救急"
+          "consequence": "挖出一点渗水，够救急",
+          "tags": [
+            "dig_pond"
+          ]
         },
         {
           "id": "b",
@@ -4292,7 +4295,7 @@ module.exports = {
       "options": [
         {
           "id": "a",
-          "text": "你拾起带回家洗净",
+          "text": "你拾起残陶带回家洗净",
           "consequence": "残陶进了你的小箱",
           "tags": [
             "keep_object"

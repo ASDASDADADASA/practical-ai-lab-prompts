@@ -1580,19 +1580,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你点灯沿脚印查到畜栏",
         "consequence": "是自家犬拖走干肉，犬被拴紧",
-        "tags": []
+        "tags": [
+          "cx_1jiavr1"
+        ]
       },
       {
         "id": "b",
         "text": "你把余粮改藏高处陶缸",
         "consequence": "此后再没被咬，取粮更费事",
-        "tags": []
+        "tags": [
+          "cx_1u08a56"
+        ]
       },
       {
         "id": "c",
         "text": "你设空袋陷阱看是否有人再来",
         "consequence": "第二天空袋动过，没抓住人",
-        "tags": []
+        "tags": [
+          "cx_wc7q6i"
+        ]
       }
     ],
     "recap": "粮袋夜警",
@@ -1611,19 +1617,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你涉水探深，用绳牵人过",
         "consequence": "过了人，湿透发烧一人",
-        "tags": []
+        "tags": [
+          "cx_1h7e4a0"
+        ]
       },
       {
         "id": "b",
         "text": "你砍树做临时独木架",
         "consequence": "架歪但能过轻载，畜过不了",
-        "tags": []
+        "tags": [
+          "cx_i9qde4"
+        ]
       },
       {
         "id": "c",
         "text": "你绕上游半日找浅滩",
         "consequence": "安全到对岸，耽误农时",
-        "tags": []
+        "tags": [
+          "cx_1e27ww0"
+        ]
       }
     ],
     "recap": "桥被山洪冲歪，对",
@@ -1641,19 +1653,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你支持老人，另寻草药给老人顶着",
         "consequence": "孙子好了，老人咳了很久才缓",
-        "tags": []
+        "tags": [
+          "cx_tkspy7"
+        ]
       },
       {
         "id": "b",
         "text": "你把药掰开两半，谁也不肯多吃",
         "consequence": "两人好得慢，都活着",
-        "tags": []
+        "tags": [
+          "cx_greyiu"
+        ]
       },
       {
         "id": "c",
         "text": "你连夜去邻营求药",
         "consequence": "求来第二份，欠下一张皮",
-        "tags": []
+        "tags": [
+          "cx_1gpkqg9"
+        ]
       }
     ],
     "recap": "让药孙子",
@@ -1675,19 +1693,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你反对，主张按旧约谈判补偿",
         "consequence": "谈判成功换回两头，没有血",
-        "tags": []
+        "tags": [
+          "cx_fke0cm"
+        ]
       },
       {
         "id": "b",
         "text": "你同意但只偷走走失的散畜",
         "consequence": "散畜牵回，结下仇",
-        "tags": []
+        "tags": [
+          "cx_y2a6lh"
+        ]
       },
       {
         "id": "c",
         "text": "你向长辈告发这个主张",
         "consequence": "偷袭取消，主张者恨你",
-        "tags": []
+        "tags": [
+          "cx_1nffq1"
+        ]
       }
     ],
     "recap": "猎队有人主张今夜",
@@ -1705,19 +1729,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你留淡水，把酒倒掉减载",
         "consequence": "渴感可忍，醉意没了也清静",
-        "tags": []
+        "tags": [
+          "cx_n6qjo4"
+        ]
       },
       {
         "id": "b",
         "text": "你按人配比淡水，酒只给寒战者",
         "consequence": "公平中带一点偏心，无人哗变",
-        "tags": []
+        "tags": [
+          "cx_nh0ud9"
+        ]
       },
       {
         "id": "c",
         "text": "你赌两日内靠岸，淡酒混着喝",
         "consequence": "靠岸当天壶底见了，险",
-        "tags": []
+        "tags": [
+          "cx_1eokup0"
+        ]
       }
     ],
     "recap": "船上淡水与酒只剩",
@@ -1735,19 +1765,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你答应，缝好行囊送走",
         "consequence": "村里少个帮手，书信偶尔来",
-        "tags": []
+        "tags": [
+          "cx_13icyus"
+        ]
       },
       {
         "id": "b",
         "text": "你拒绝，留孩子在本地学粗活",
         "consequence": "孩子后来抱怨你误他，手艺也扎实",
-        "tags": []
+        "tags": [
+          "cx_125goav"
+        ]
       },
       {
         "id": "c",
         "text": "你要求先试学三个月再定",
         "consequence": "三个月后孩子自己决定留下继续",
-        "tags": []
+        "tags": [
+          "cx_ycof10"
+        ]
       }
     ],
     "recap": "孩去远方",
@@ -1765,19 +1801,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你献出，换村里帮工两周",
         "consequence": "地没荒，心里空",
-        "tags": []
+        "tags": [
+          "sacrifice_help"
+        ]
       },
       {
         "id": "b",
         "text": "你献出病弱的那头，说明实情",
         "consequence": "有人不满，祭司点头接受",
-        "tags": []
+        "tags": [
+          "sacrifice_weak"
+        ]
       },
       {
         "id": "c",
         "text": "你凑钱买邻家的次等牲口献",
         "consequence": "钱紧一季，主干牲口还在",
-        "tags": []
+        "tags": [
+          "sacrifice_buy"
+        ]
       }
     ],
     "recap": "祭日需要一头牲口",
@@ -1795,19 +1837,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你卖半天水，价够买盐与铁",
         "consequence": "田旱了半日，盐铁进了屋",
-        "tags": []
+        "tags": [
+          "cx_16s1n0v"
+        ]
       },
       {
         "id": "b",
         "text": "你拒绝，水先尽自家人畜",
         "consequence": "价钱飞了，心安",
-        "tags": []
+        "tags": [
+          "cx_jsqa7e"
+        ]
       },
       {
         "id": "c",
         "text": "你卖水但派人盯着对方不挖深渠",
         "consequence": "钱拿到，渠没被毁",
-        "tags": []
+        "tags": [
+          "cx_1hzt4r4"
+        ]
       }
     ],
     "recap": "陌生人愿意高价买",
@@ -1838,13 +1886,17 @@ module.exports={choices:[
         "id": "b",
         "text": "你不叫醒，自己守到换班",
         "consequence": "他以为瞒过了，你没揭穿",
-        "tags": []
+        "tags": [
+          "cx_153br2n"
+        ]
       },
       {
         "id": "c",
         "text": "你把余烬拨灭，改用不引人注意的暗火",
         "consequence": "林子动静停了，屋里更冷",
-        "tags": []
+        "tags": [
+          "cx_12lc6s8"
+        ]
       }
     ],
     "recap": "守夜睡着",
@@ -1863,13 +1915,17 @@ module.exports={choices:[
         "id": "a",
         "text": "你一同前往，公开表明不愿分开",
         "consequence": "场面僵住，对方收回话，你们回家路上手握紧",
-        "tags": []
+        "tags": [
+          "cx_1x92hh6"
+        ]
       },
       {
         "id": "b",
         "text": "你让对方先走，自己随后带见证人",
         "consequence": "证人在，事情没闹大，心里结了疤",
-        "tags": []
+        "tags": [
+          "cx_1jlix71"
+        ]
       },
       {
         "id": "c",
@@ -1897,19 +1953,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你停工，请人按习俗安放后再挖旁边",
         "consequence": "窖晚了三日，夜里睡得安稳",
-        "tags": []
+        "tags": [
+          "cx_jjbexm"
+        ]
       },
       {
         "id": "b",
         "text": "你继续挖，把骨移到界外浅埋",
         "consequence": "窖按时成，有人不再与你同餐",
-        "tags": []
+        "tags": [
+          "cx_1ugxz9l"
+        ]
       },
       {
         "id": "c",
         "text": "你把骨送交公认管事，由公议处置",
         "consequence": "公议立小石标，窖位改到东侧",
-        "tags": []
+        "tags": [
+          "cx_4r58df"
+        ]
       }
     ],
     "recap": "窖中旧骨",
@@ -1928,19 +1990,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你拒绝，治伤的人留下",
         "consequence": "钱飞了，村里伤者仍有依靠",
-        "tags": []
+        "tags": [
+          "cx_1jbjkmw"
+        ]
       },
       {
         "id": "b",
         "text": "你同意，但约定雨季必须回来",
         "consequence": "两年盐粮进门，雨季他果然回来",
-        "tags": []
+        "tags": [
+          "cx_xtz9pa"
+        ]
       },
       {
         "id": "c",
         "text": "你让本人自己决定，家中不施压",
         "consequence": "本人留下。你既安慰又失落",
-        "tags": []
+        "tags": [
+          "cx_1e5h1e0"
+        ]
       }
     ],
     "recap": "买走治伤人",
@@ -1962,19 +2030,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你先挪床再堵墙",
         "consequence": "孩子没压着，墙洞灌进泥水到半夜",
-        "tags": []
+        "tags": [
+          "cx_u4jv67"
+        ]
       },
       {
         "id": "b",
         "text": "你先堵墙，让孩子睡到中间",
         "consequence": "墙稳住，孩子被泥点溅醒大哭",
-        "tags": []
+        "tags": [
+          "cx_1c66zge"
+        ]
       },
       {
         "id": "c",
         "text": "你把全家撤到邻屋，天亮再修",
         "consequence": "人情债加一笔，无人受伤",
-        "tags": []
+        "tags": [
+          "cx_anvkq8"
+        ]
       }
     ],
     "recap": "泥墙塌角",
@@ -1992,19 +2066,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你立刻放生，并清洗网具",
         "consequence": "老人点头。篓里少了一条大鱼",
-        "tags": []
+        "tags": [
+          "cx_13xvvrd"
+        ]
       },
       {
         "id": "b",
         "text": "你主张腌了换给外族商旅",
         "consequence": "换来盐。老人三天不与你共火",
-        "tags": []
+        "tags": [
+          "cx_1kbop31"
+        ]
       },
       {
         "id": "c",
         "text": "你请公议决定，自己不先动刀",
         "consequence": "公议放生。你保住了两边面子",
-        "tags": []
+        "tags": [
+          "cx_1dw5csg"
+        ]
       }
     ],
     "recap": "禁忌之鱼",
@@ -2022,19 +2102,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你强制分群轮牧，得罪习惯旧道的人",
         "consequence": "草开始回绿，闲话不断",
-        "tags": []
+        "tags": [
+          "cx_ecn16p"
+        ]
       },
       {
         "id": "b",
         "text": "你只劝说，不强制",
         "consequence": "少数听了，整体仍恶化",
-        "tags": []
+        "tags": [
+          "cx_1r03juh"
+        ]
       },
       {
         "id": "c",
         "text": "你用自己的好草场先做示范轮牧",
         "consequence": "示范成功，跟来的人多了",
-        "tags": []
+        "tags": [
+          "cx_18guxpp"
+        ]
       }
     ],
     "recap": "过牧红土",
@@ -2065,13 +2151,17 @@ module.exports={choices:[
         "id": "b",
         "text": "你告官/告长辈寻求公断",
         "consequence": "公断减价赎回，卖主记恨",
-        "tags": []
+        "tags": [
+          "cx_14a7my6"
+        ]
       },
       {
         "id": "c",
         "text": "你先跟踪卖主，寻机带走少年",
         "consequence": "成功带走，成为被追缉的人",
-        "tags": []
+        "tags": [
+          "cx_gxkmjw"
+        ]
       }
     ],
     "recap": "市集认亲",
@@ -2091,19 +2181,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你坚持改道，愿出部分人工",
         "consequence": "渠绕开了，你累垮一季",
-        "tags": []
+        "tags": [
+          "cx_yrf3ha"
+        ]
       },
       {
         "id": "b",
         "text": "你接受穿边，要求立石护坟",
         "consequence": "坟在，石上刻了名字",
-        "tags": []
+        "tags": [
+          "cx_115q9dj"
+        ]
       },
       {
         "id": "c",
         "text": "你迁坟到更高处，换取渠成后优先灌溉",
         "consequence": "水优先到了，祭日你哭了很久",
-        "tags": []
+        "tags": [
+          "cx_15jmtl5"
+        ]
       }
     ],
     "recap": "渠穿祖坟",
@@ -2126,19 +2222,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你主张公开惩戒以立规矩",
         "consequence": "规矩立了，他被疏远一整年",
-        "tags": []
+        "tags": [
+          "cx_lgs2zl"
+        ]
       },
       {
         "id": "b",
         "text": "你私下收回火种，让他戴罪立功守夜",
         "consequence": "他守得极好，无人再提",
-        "tags": []
+        "tags": [
+          "cx_614u5d"
+        ]
       },
       {
         "id": "c",
         "text": "你交公议，自己不投票",
         "consequence": "公议罚他背水。你保持中立",
-        "tags": []
+        "tags": [
+          "cx_dxprnz"
+        ]
       }
     ],
     "recap": "偷藏火种",
@@ -2166,13 +2268,17 @@ module.exports={choices:[
         "id": "b",
         "text": "你把绳套给他，自己趴稳拉",
         "consequence": "拉上来了，耗时长，他几乎失去意识",
-        "tags": []
+        "tags": [
+          "cx_1l5d6jt"
+        ]
       },
       {
         "id": "c",
         "text": "你喊犬队过来助拉",
         "consequence": "犬拽绳成功，一人手被绳勒伤",
-        "tags": []
+        "tags": [
+          "cx_155594f"
+        ]
       }
     ],
     "recap": "冰缘落水",
@@ -2193,19 +2299,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你给他一餐，令他天亮离开",
         "consequence": "他走了。墙上洞你连夜堵上",
-        "tags": []
+        "tags": [
+          "cx_ebvbml"
+        ]
       },
       {
         "id": "b",
         "text": "你交给管事按偷窃处置",
         "consequence": "他被罚劳役。你不安",
-        "tags": []
+        "tags": [
+          "cx_1dbaynd"
+        ]
       },
       {
         "id": "c",
         "text": "你让他留下帮工换粮，受监视",
         "consequence": "他留下一季，后来成了可靠的人",
-        "tags": []
+        "tags": [
+          "cx_1q53g5r"
+        ]
       }
     ],
     "recap": "挖仓外乡人",
@@ -2229,19 +2341,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你用树脂临时糊缝并回划",
         "consequence": "勉强靠岸，舟需大修",
-        "tags": []
+        "tags": [
+          "cx_iunnor"
+        ]
       },
       {
         "id": "b",
         "text": "你弃舟游回，先救人货",
         "consequence": "人货上岸，舟漂走",
-        "tags": []
+        "tags": [
+          "cx_tunjiw"
+        ]
       },
       {
         "id": "c",
         "text": "你喊邻近舟来拖带",
         "consequence": "被拖回，欠下一网渔获",
-        "tags": []
+        "tags": [
+          "cx_kykji"
+        ]
       }
     ],
     "recap": "舟裂进水",
@@ -2259,19 +2377,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你拒绝站队，主张赔偿和解",
         "consequence": "两边都骂你，仇杀仍停了",
-        "tags": []
+        "tags": [
+          "feud_peace"
+        ]
       },
       {
         "id": "b",
         "text": "你站血亲一边，接受后果",
         "consequence": "夜里有了守护，也有了敌人",
-        "tags": []
+        "tags": [
+          "feud_kin"
+        ]
       },
       {
         "id": "c",
         "text": "你带走能走的人避到远地",
         "consequence": "避开血，失去家园",
-        "tags": []
+        "tags": [
+          "feud_flee"
+        ]
       }
     ],
     "recap": "仇杀站队",
@@ -2293,19 +2417,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你发动全家连夜割",
         "consequence": "割完了，人人手破",
-        "tags": []
+        "tags": [
+          "cx_16mkamu"
+        ]
       },
       {
         "id": "b",
         "text": "你答应把收成分给来帮工的外村",
         "consequence": "粮少了，地清了",
-        "tags": []
+        "tags": [
+          "cx_16bhao6"
+        ]
       },
       {
         "id": "c",
         "text": "你先割熟透的，其余改作饲料",
         "consequence": "口粮紧，畜过了冬",
-        "tags": []
+        "tags": [
+          "cx_lwvm0e"
+        ]
       }
     ],
     "recap": "人手不够收",
@@ -2323,19 +2453,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你当众更正账目",
         "consequence": "寡妇得回份额，亲戚与你绝交",
-        "tags": []
+        "tags": [
+          "cx_qmae1r"
+        ]
       },
       {
         "id": "b",
         "text": "你私下补差额给寡妇，不揭穿",
         "consequence": "寡妇活命，弊病仍在",
-        "tags": []
+        "tags": [
+          "cx_a7lyau"
+        ]
       },
       {
         "id": "c",
         "text": "你向上级/长辈匿名举报",
         "consequence": "调查开始，你被怀疑是告密者",
-        "tags": []
+        "tags": [
+          "cx_1agg72w"
+        ]
       }
     ],
     "recap": "寡妇少记",
@@ -2358,19 +2494,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你借出，自己的帐略松",
         "consequence": "邻帐稳住，你的帐角掀起进沙",
-        "tags": []
+        "tags": [
+          "cx_3qfqaf"
+        ]
       },
       {
         "id": "b",
         "text": "你只借一半，留足自保",
         "consequence": "双方都狼狈，但没垮",
-        "tags": []
+        "tags": [
+          "cx_k6feht"
+        ]
       },
       {
         "id": "c",
         "text": "你让两帐靠拢共用外墙",
         "consequence": "挤，却都挺过沙暴",
-        "tags": []
+        "tags": [
+          "cx_u4h9s4"
+        ]
       }
     ],
     "recap": "沙暴借桩",
@@ -2392,19 +2534,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你强迫他先学会保命的基本功",
         "consequence": "他恨你，基本功却扎实",
-        "tags": []
+        "tags": [
+          "cx_3bjdht"
+        ]
       },
       {
         "id": "b",
         "text": "你允许他去学别的，条件是雨季回来帮忙",
         "consequence": "他走了，雨季真的回来",
-        "tags": []
+        "tags": [
+          "cx_wk9411"
+        ]
       },
       {
         "id": "c",
         "text": "你带他看一次真实的风险与收获再让他选",
         "consequence": "他留下了，眼界却开了",
-        "tags": []
+        "tags": [
+          "cx_1y3hvum"
+        ]
       }
     ],
     "recap": "拒学本行",
@@ -2426,19 +2574,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你带人上游交涉要求停排",
         "consequence": "争了三天，排放减了",
-        "tags": []
+        "tags": [
+          "cx_6hl33o"
+        ]
       },
       {
         "id": "b",
         "text": "你改去更远的支流捕鱼",
         "consequence": "路远，鱼还干净",
-        "tags": []
+        "tags": [
+          "cx_hhf5r4"
+        ]
       },
       {
         "id": "c",
         "text": "你收集死鱼作证，找更大范围的公议",
         "consequence": "公议慢，证据发臭，事最终被重视",
-        "tags": []
+        "tags": [
+          "cx_5mbl5y"
+        ]
       }
     ],
     "recap": "河漂油污",
@@ -2462,19 +2616,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你澄清并愿帮债主追冒用者",
         "consequence": "债主半信半疑，关系紧绷",
-        "tags": []
+        "tags": [
+          "cx_eugwow"
+        ]
       },
       {
         "id": "b",
         "text": "你先垫还，再慢慢查",
         "consequence": "粮空了，名声保住",
-        "tags": []
+        "tags": [
+          "cx_1ey0cwk"
+        ]
       },
       {
         "id": "c",
         "text": "你拒绝认账，要求当众对证",
         "consequence": "对证成功，冒用者逃了",
-        "tags": []
+        "tags": [
+          "cx_o9d1hp"
+        ]
       }
     ],
     "recap": "印记冒用",
@@ -2493,19 +2653,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你按祭司版本讲，把差异咽下",
         "consequence": "仪式顺，你觉得嘴脏",
-        "tags": []
+        "tags": [
+          "cx_7ur7gw"
+        ]
       },
       {
         "id": "b",
         "text": "你讲自己记得的版本",
         "consequence": "现场骚动，老人有人点头",
-        "tags": []
+        "tags": [
+          "cx_19oq50l"
+        ]
       },
       {
         "id": "c",
         "text": "你说两版都听过，请公议择一",
         "consequence": "仪式延长，最终折中",
-        "tags": []
+        "tags": [
+          "cx_3sswcj"
+        ]
       }
     ],
     "recap": "祖先故事",
@@ -2535,13 +2701,17 @@ module.exports={choices:[
         "id": "b",
         "text": "你绕山找另一出口",
         "consequence": "找到了，耗时更久，里面的人已缺氧发紫但救回",
-        "tags": []
+        "tags": [
+          "cx_1lf95v7"
+        ]
       },
       {
         "id": "c",
         "text": "你喊外面的人运木支撑再挖",
         "consequence": "支撑稳住，救出全部",
-        "tags": []
+        "tags": [
+          "cx_1mavf9m"
+        ]
       }
     ],
     "recap": "雪洞塌方",
@@ -2564,19 +2734,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你少换一点，只换盐与铁器",
         "consequence": "务实，珠子诱惑减退",
-        "tags": []
+        "tags": [
+          "cx_k5ie37"
+        ]
       },
       {
         "id": "b",
         "text": "你大量换珠，想去更远转卖",
         "consequence": "转卖失败，粮紧一冬",
-        "tags": []
+        "tags": [
+          "cx_hptw5z"
+        ]
       },
       {
         "id": "c",
         "text": "你拒绝，坚持物物换粮",
         "consequence": "商旅走了，老人满意",
-        "tags": []
+        "tags": [
+          "cx_5tlxna"
+        ]
       }
     ],
     "recap": "玻璃珠换粮",
@@ -2596,19 +2772,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你按排队次序，不给熟人插队",
         "consequence": "熟人骂你，规矩保住",
-        "tags": []
+        "tags": [
+          "cx_c7cqx6"
+        ]
       },
       {
         "id": "b",
         "text": "你给熟人暗中多一勺",
         "consequence": "公平破裂，你被盯上",
-        "tags": []
+        "tags": [
+          "cx_1sccc23"
+        ]
       },
       {
         "id": "c",
         "text": "你公开说明标准并让熟人监票",
         "consequence": "过程慢，怨言少",
-        "tags": []
+        "tags": [
+          "cx_jp2h4x"
+        ]
       }
     ],
     "recap": "救济粮次序",
@@ -2628,19 +2810,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你反对抛弃，愿留下一舟陪护",
         "consequence": "季风误了，人活着",
-        "tags": []
+        "tags": [
+          "cx_c2spj3"
+        ]
       },
       {
         "id": "b",
         "text": "你同意抛弃，把水粮留给病号岸上",
         "consequence": "你此后不敢见家人",
-        "tags": []
+        "tags": [
+          "cx_ehax5n"
+        ]
       },
       {
         "id": "c",
         "text": "你提出改短途港停靠就医",
         "consequence": "多数同意，日程改写",
-        "tags": []
+        "tags": [
+          "cx_e955c4"
+        ]
       }
     ],
     "recap": "季风与病号",
@@ -2658,19 +2846,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你按旧沟主张，请丈量",
         "consequence": "丈量支持你，邻人拔掉越界苗",
-        "tags": []
+        "tags": [
+          "cx_wbn0qg"
+        ]
       },
       {
         "id": "b",
         "text": "你让出一条窄垄换永久和好",
         "consequence": "地少一点，争执停",
-        "tags": []
+        "tags": [
+          "cx_131jdiy"
+        ]
       },
       {
         "id": "c",
         "text": "你也越界种回去迫使谈判",
         "consequence": "险些械斗，终于重谈",
-        "tags": []
+        "tags": [
+          "cx_2urttd"
+        ]
       }
     ],
     "recap": "田契界线",
@@ -2696,13 +2890,17 @@ module.exports={choices:[
         "id": "b",
         "text": "你抱到有乳的人家门口敲门",
         "consequence": "孩子有奶，你留下一件信物",
-        "tags": []
+        "tags": [
+          "cx_dddy6k"
+        ]
       },
       {
         "id": "c",
         "text": "你报给管事按村规处理",
         "consequence": "村规送去乳母家，你跟去送粮",
-        "tags": []
+        "tags": [
+          "cx_1a302k0"
+        ]
       }
     ],
     "recap": "树下弃婴",
@@ -2724,19 +2922,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你接受以工抵债",
         "consequence": "工具迟点再买，劳力多了",
-        "tags": []
+        "tags": [
+          "cx_lm69yk"
+        ]
       },
       {
         "id": "b",
         "text": "你坚持要赔，哪怕分期",
         "consequence": "关系冷，钱慢慢回来",
-        "tags": []
+        "tags": [
+          "cx_1c9xxud"
+        ]
       },
       {
         "id": "c",
         "text": "你当礼物免了，另找代用",
         "consequence": "心宽，活更慢",
-        "tags": []
+        "tags": [
+          "cx_1iiwczn"
+        ]
       }
     ],
     "recap": "借断工具",
@@ -2758,19 +2962,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你站中间建议按日轮流取水",
         "consequence": "棍放下，轮流执行不完美但可用",
-        "tags": []
+        "tags": [
+          "cx_1ttow2d"
+        ]
       },
       {
         "id": "b",
         "text": "你站本村一边",
         "consequence": "溪水暂到手，仇恨加深",
-        "tags": []
+        "tags": [
+          "cx_wwhnjk"
+        ]
       },
       {
         "id": "c",
         "text": "你提议共同挖蓄水塘分摊人工",
         "consequence": "工程辛苦，争斗降温",
-        "tags": []
+        "tags": [
+          "cx_ltn2sj"
+        ]
       }
     ],
     "recap": "两村争溪",
@@ -2790,19 +3000,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你拒绝出卖",
         "consequence": "通行更难，良心干净",
-        "tags": []
+        "tags": [
+          "cx_1q305i5"
+        ]
       },
       {
         "id": "b",
         "text": "你假装答应，带对方绕开同伴",
         "consequence": "骗过对方，自己成了双面人",
-        "tags": []
+        "tags": [
+          "cx_nuy730"
+        ]
       },
       {
         "id": "c",
         "text": "你警告同伴后一起改道",
         "consequence": "安全，行程延误",
-        "tags": []
+        "tags": [
+          "cx_19burgc"
+        ]
       }
     ],
     "recap": "出卖同伴",
@@ -2823,19 +3039,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你签字",
         "consequence": "孩子走了，家中少了笑声十年",
-        "tags": []
+        "tags": [
+          "cx_8x91yi"
+        ]
       },
       {
         "id": "b",
         "text": "你改条件为三年可探亲一次",
         "consequence": "匠人勉强同意",
-        "tags": []
+        "tags": [
+          "cx_2xgwjl"
+        ]
       },
       {
         "id": "c",
         "text": "你不签，留孩子在本地",
         "consequence": "机会没了，羁绊还在",
-        "tags": []
+        "tags": [
+          "cx_1g585aj"
+        ]
       }
     ],
     "recap": "十年学徒契",
@@ -2867,13 +3089,17 @@ module.exports={choices:[
         "id": "b",
         "text": "你半信半疑，先把孩子送高处",
         "consequence": "孩子安全，你差点没跑上来",
-        "tags": []
+        "tags": [
+          "cx_so8jti"
+        ]
       },
       {
         "id": "c",
         "text": "你留下看热闹",
         "consequence": "你被浪砸晕，被人拖上沙滩",
-        "tags": []
+        "tags": [
+          "cx_iplouy"
+        ]
       }
     ],
     "recap": "海退太远",
@@ -2898,19 +3124,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你去申诉替换老弱不当役",
         "consequence": "申诉成功一半，仍要交代役钱",
-        "tags": []
+        "tags": [
+          "cx_12lgdiz"
+        ]
       },
       {
         "id": "b",
         "text": "你买人顶替",
         "consequence": "钱空，人暂时留下",
-        "tags": []
+        "tags": [
+          "cx_192tdfq"
+        ]
       },
       {
         "id": "c",
         "text": "你连夜带走能走的人躲进山",
         "consequence": "躲过此轮，产业丢了",
-        "tags": []
+        "tags": [
+          "cx_1u54r8f"
+        ]
       }
     ],
     "recap": "劳役名单",
@@ -2934,19 +3166,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你主张按劳动强度分配",
         "consequence": "重活者多吃，老弱怨",
-        "tags": []
+        "tags": [
+          "cx_17dj56k"
+        ]
       },
       {
         "id": "b",
         "text": "你主张平均，自己再让一口",
         "consequence": "大家都饿，气氛齐",
-        "tags": []
+        "tags": [
+          "cx_wq4y8h"
+        ]
       },
       {
         "id": "c",
         "text": "你主张优先孩子与伤员",
         "consequence": "壮劳力饿得发抖，仍去狩猎",
-        "tags": []
+        "tags": [
+          "cx_miixky"
+        ]
       }
     ],
     "recap": "给养误期",
@@ -2967,19 +3205,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你敲锣全村抢修",
         "consequence": "修好了，人人泥人",
-        "tags": []
+        "tags": [
+          "cx_1qyolds"
+        ]
       },
       {
         "id": "b",
         "text": "你只救自己下层，不管邻田",
         "consequence": "己田保住，被邻人孤立",
-        "tags": []
+        "tags": [
+          "cx_b12fia"
+        ]
       },
       {
         "id": "c",
         "text": "你开闸泄洪牺牲最下层保中上层",
         "consequence": "中上保住，最下层的人家哭",
-        "tags": []
+        "tags": [
+          "cx_ferjoa"
+        ]
       }
     ],
     "recap": "梯田坍层",
@@ -3002,19 +3246,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你支持通婚换停战",
         "consequence": "停战了，家里多了外族成员",
-        "tags": []
+        "tags": [
+          "marry_peace"
+        ]
       },
       {
         "id": "b",
         "text": "你反对，宁愿继续紧张对峙",
         "consequence": "对峙继续，年轻人失望",
-        "tags": []
+        "tags": [
+          "marry_refuse"
+        ]
       },
       {
         "id": "c",
         "text": "你提出人质互换代替通婚",
         "consequence": "方案被接受，婚姻压力解除",
-        "tags": []
+        "tags": [
+          "marry_hostage"
+        ]
       }
     ],
     "recap": "通婚停战",
@@ -3033,19 +3283,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你公开赶走学徒",
         "consequence": "秘密暂保，口碑变苛刻",
-        "tags": []
+        "tags": [
+          "cx_1yh3ei1"
+        ]
       },
       {
         "id": "b",
         "text": "你留下学徒，改收正式拜师礼",
         "consequence": "另立取消，关系复杂",
-        "tags": []
+        "tags": [
+          "cx_6s57e7"
+        ]
       },
       {
         "id": "c",
         "text": "你允许另立，但要求不得用你的记号",
         "consequence": "市场上多了对手，你反而更精进",
-        "tags": []
+        "tags": [
+          "cx_1xhmnlk"
+        ]
       }
     ],
     "recap": "学徒偷学",
@@ -3070,19 +3326,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你搬家追随新河道",
         "consequence": "生意重建，旧屋空了",
-        "tags": []
+        "tags": [
+          "cx_16864vr"
+        ]
       },
       {
         "id": "b",
         "text": "你改营客栈服务改道过客",
         "consequence": "初期冷清，后来稳定",
-        "tags": []
+        "tags": [
+          "cx_yhzrt"
+        ]
       },
       {
         "id": "c",
         "text": "你组织人挖引回旧道",
         "consequence": "工程巨大，部分成功",
-        "tags": []
+        "tags": [
+          "cx_wa6umk"
+        ]
       }
     ],
     "recap": "河流改道",
@@ -3101,19 +3363,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你澄清误会并致歉",
         "consequence": "礼物退回，脸面扫地但诚实",
-        "tags": []
+        "tags": [
+          "cx_1d0cjdj"
+        ]
       },
       {
         "id": "b",
         "text": "你接受姻事，事后再处理冒名者",
         "consequence": "联姻成了，冒名者被你追责",
-        "tags": []
+        "tags": [
+          "cx_1jw2p1m"
+        ]
       },
       {
         "id": "c",
         "text": "你请长辈主持，改成双方自愿择日",
         "consequence": "节奏慢下来，没人下不了台",
-        "tags": []
+        "tags": [
+          "cx_1uuzdgj"
+        ]
       }
     ],
     "recap": "名义许婚",
@@ -3133,19 +3401,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你当众封存钥匙，等公议指定新掌钥",
         "consequence": "几天取粮不便，没人私开",
-        "tags": []
+        "tags": [
+          "cx_12g9x6l"
+        ]
       },
       {
         "id": "b",
         "text": "你临时掌钥并每日公示进出",
         "consequence": "流言说你专权，账却清楚",
-        "tags": []
+        "tags": [
+          "cx_t50nna"
+        ]
       },
       {
         "id": "c",
         "text": "你配临时第二钥给两人互监",
         "consequence": "安全，也更慢",
-        "tags": []
+        "tags": [
+          "cx_13nxtms"
+        ]
       }
     ],
     "recap": "掌钥病重",
@@ -3163,19 +3437,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你严厉带回并讲述真实危险（沼泽/猛兽）",
         "consequence": "孩子怕了，但懂了",
-        "tags": []
+        "tags": [
+          "cx_shlozk"
+        ]
       },
       {
         "id": "b",
         "text": "你带他们安全地远观一次边界",
         "consequence": "好奇心满足，规矩仍在",
-        "tags": []
+        "tags": [
+          "cx_1vxms1a"
+        ]
       },
       {
         "id": "c",
         "text": "你罚他们劳动一日",
         "consequence": "劳动完成，有人仍偷偷靠近",
-        "tags": []
+        "tags": [
+          "cx_11zy25o"
+        ]
       }
     ],
     "recap": "禁地玩耍",
@@ -3196,19 +3476,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你用假度量",
         "consequence": "冬粮保住，夜里反复洗手",
-        "tags": []
+        "tags": [
+          "cx_yjdqa0"
+        ]
       },
       {
         "id": "b",
         "text": "你按实度量，另想办法借粮",
         "consequence": "税过了，借粮的辱跟着",
-        "tags": []
+        "tags": [
+          "cx_1udg853"
+        ]
       },
       {
         "id": "c",
         "text": "你招待税吏留宿，用人情换减缓",
         "consequence": "减缓成功，人情债更重",
-        "tags": []
+        "tags": [
+          "cx_1iogi1p"
+        ]
       }
     ],
     "recap": "假度量",
@@ -3232,19 +3518,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你冒险划过去联络",
         "consequence": "联络上，舟差点毁",
-        "tags": []
+        "tags": [
+          "cx_17xch5y"
+        ]
       },
       {
         "id": "b",
         "text": "你等待潮稳再找陆桥",
         "consequence": "等了三日，对岸竖起信号旗",
-        "tags": []
+        "tags": [
+          "cx_yy3qft"
+        ]
       },
       {
         "id": "c",
         "text": "你点燃大火让对岸看见",
         "consequence": "他们看见了，也引来陌生船只",
-        "tags": []
+        "tags": [
+          "cx_iafred"
+        ]
       }
     ],
     "recap": "沙洲冲开",
@@ -3268,19 +3560,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你提出改路线",
         "consequence": "改了，收获变少，幼兽安全",
-        "tags": []
+        "tags": [
+          "cx_w29z3k"
+        ]
       },
       {
         "id": "b",
         "text": "你沉默，按原路线",
         "consequence": "收获好，你此后避开谈幼兽",
-        "tags": []
+        "tags": [
+          "cx_hkits7"
+        ]
       },
       {
         "id": "c",
         "text": "你私下在育幼区做标记让队伍绕开",
         "consequence": "队伍抱怨多走，没有人发现你的标记",
-        "tags": []
+        "tags": [
+          "cx_8i9nko"
+        ]
       }
     ],
     "recap": "猎路育幼区",
@@ -3298,19 +3596,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你同意并陪同",
         "consequence": "刀到手，孩子手臂抖",
-        "tags": []
+        "tags": [
+          "cx_ngsfog"
+        ]
       },
       {
         "id": "b",
         "text": "你自己去拉风箱换刀",
         "consequence": "刀到手，孩子没受伤",
-        "tags": []
+        "tags": [
+          "cx_hzr1xs"
+        ]
       },
       {
         "id": "c",
         "text": "你拒绝，继续用旧石刃",
         "consequence": "旧刃仍能用，活更慢",
-        "tags": []
+        "tags": [
+          "cx_c55f9v"
+        ]
       }
     ],
     "recap": "风箱换刀",
@@ -3330,19 +3634,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你投票流放",
         "consequence": "规矩硬，心里难受",
-        "tags": []
+        "tags": [
+          "cx_iowv9v"
+        ]
       },
       {
         "id": "b",
         "text": "你投票反对，提议监管劳役",
         "consequence": "劳役通过，你负责盯防",
-        "tags": []
+        "tags": [
+          "cx_1ysb4qx"
+        ]
       },
       {
         "id": "c",
         "text": "你收容孤儿到自家严管",
         "consequence": "偷窃停了，你家口粮更紧",
-        "tags": []
+        "tags": [
+          "cx_1qfqu4o"
+        ]
       }
     ],
     "recap": "流放孤儿",
@@ -3364,19 +3674,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你当间谍交上去",
         "consequence": "赏赐有一点，真相成谜",
-        "tags": []
+        "tags": [
+          "cx_6ez077"
+        ]
       },
       {
         "id": "b",
         "text": "你当迷路者放走",
         "consequence": "放走后敌营动向果然变了，你被责",
-        "tags": []
+        "tags": [
+          "cx_1avi8wy"
+        ]
       },
       {
         "id": "c",
         "text": "你扣留审讯三日再定",
         "consequence": "审出真是探路，按规矩处置",
-        "tags": []
+        "tags": [
+          "cx_6t1cy9"
+        ]
       }
     ],
     "recap": "间谍或牧人",
@@ -3403,13 +3719,17 @@ module.exports={choices:[
         "id": "b",
         "text": "你试验过滤与煮沸再饮",
         "consequence": "可饮了，燃料消耗大",
-        "tags": []
+        "tags": [
+          "cx_36elnq"
+        ]
       },
       {
         "id": "c",
         "text": "你请外族识泉人来看",
         "consequence": "识泉人要价高，指出上游污染源",
-        "tags": []
+        "tags": [
+          "cx_78712j"
+        ]
       }
     ],
     "recap": "泉水变苦",
@@ -3429,19 +3749,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你当场数清并退回",
         "consequence": "搭档羞怒，集体信任回升",
-        "tags": []
+        "tags": [
+          "cx_be4wjy"
+        ]
       },
       {
         "id": "b",
         "text": "你事后私下让对方吐出",
         "consequence": "吐出了，你成了告密形象",
-        "tags": []
+        "tags": [
+          "cx_822udn"
+        ]
       },
       {
         "id": "c",
         "text": "你向上汇报",
         "consequence": "正式惩戒，队伍分裂风险上升",
-        "tags": []
+        "tags": [
+          "cx_2c6hro"
+        ]
       }
     ],
     "recap": "多拿份额",
@@ -3462,19 +3788,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你修屋顶",
         "consequence": "雨停了，衣还是旧的",
-        "tags": []
+        "tags": [
+          "cx_aol3a2"
+        ]
       },
       {
         "id": "b",
         "text": "你买衣",
         "consequence": "典礼上光鲜，夜里接雨",
-        "tags": []
+        "tags": [
+          "cx_1itng3z"
+        ]
       },
       {
         "id": "c",
         "text": "你两样都少做一点",
         "consequence": "屋顶补了主要漏点，衣饰简单得体",
-        "tags": []
+        "tags": [
+          "cx_3g05vi"
+        ]
       }
     ],
     "recap": "衣或屋顶",
@@ -3496,19 +3828,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你交一部分粮换通行证",
         "consequence": "粮少了，通行证后来有用",
-        "tags": []
+        "tags": [
+          "cx_1hvm675"
+        ]
       },
       {
         "id": "b",
         "text": "你藏粮不交",
         "consequence": "被搜出一部分，挨了打",
-        "tags": []
+        "tags": [
+          "cx_197wl50"
+        ]
       },
       {
         "id": "c",
         "text": "你带着人避进山，空屋留给他们",
         "consequence": "屋被占，人活着",
-        "tags": []
+        "tags": [
+          "cx_n745dh"
+        ]
       }
     ],
     "recap": "征粮许诺",
@@ -3527,19 +3865,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你改期，劝对方一起改",
         "consequence": "对方笑你，自己去了，渡口那天真出了事",
-        "tags": []
+        "tags": [
+          "cx_1e27z4m"
+        ]
       },
       {
         "id": "b",
         "text": "你照去，但多加小心",
         "consequence": "渡口没事，你虚惊",
-        "tags": []
+        "tags": [
+          "cx_16jpvt0"
+        ]
       },
       {
         "id": "c",
         "text": "你先去检查渡口绳桩再决定",
         "consequence": "你发现绳磨损，修好后才赶集",
-        "tags": []
+        "tags": [
+          "cx_1bp3qx3"
+        ]
       }
     ],
     "recap": "梦兆渡口",
@@ -3559,19 +3903,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你接受，并承诺公开教给愿意学的人",
         "consequence": "星歌流传更广，兄姐释然些",
-        "tags": []
+        "tags": [
+          "cx_f4bw4p"
+        ]
       },
       {
         "id": "b",
         "text": "你接受并保守秘密",
         "consequence": "你成为唯一会者，压力巨大",
-        "tags": []
+        "tags": [
+          "cx_cko5x0"
+        ]
       },
       {
         "id": "c",
         "text": "你拒绝，请求老人按长幼传",
         "consequence": "老人改传兄姐，你失去特殊位置",
-        "tags": []
+        "tags": [
+          "cx_qwrxo9"
+        ]
       }
     ],
     "recap": "星歌单传",
@@ -3596,19 +3946,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你先喊人再持棍冲向门口",
         "consequence": "撬门的人逃了，门轴歪了",
-        "tags": []
+        "tags": [
+          "cx_1qnuhha"
+        ]
       },
       {
         "id": "b",
         "text": "你不出声，从后窗绕到对方身后",
         "consequence": "你吓跑对方，自己也被吓到腿软",
-        "tags": []
+        "tags": [
+          "cx_b9iu72"
+        ]
       },
       {
         "id": "c",
         "text": "你把粮囤门顶死，自己从屋顶翻走报信",
         "consequence": "粮保住，你摔伤了手腕",
-        "tags": []
+        "tags": [
+          "cx_1rbs10"
+        ]
       }
     ],
     "recap": "霜夜撬囤",
@@ -3626,19 +3982,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你坚持先卸货再上人",
         "consequence": "船稳了，急病晚到半个时辰",
-        "tags": []
+        "tags": [
+          "cx_jtbbzz"
+        ]
       },
       {
         "id": "b",
         "text": "你让强壮者下水扶舷，腾出浮力",
         "consequence": "险些翻，人终于过河",
-        "tags": []
+        "tags": [
+          "cx_1fyai7k"
+        ]
       },
       {
         "id": "c",
         "text": "你改走上游浅滩，放弃这班船",
         "consequence": "晚更多，但没人落水",
-        "tags": []
+        "tags": [
+          "cx_24yky3"
+        ]
       }
     ],
     "recap": "超载渡船",
@@ -3658,19 +4020,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你放生母兽，改找其他猎物",
         "consequence": "当晚汤更清，你心里轻",
-        "tags": []
+        "tags": [
+          "cx_1h3mvbl"
+        ]
       },
       {
         "id": "b",
         "text": "你按同伴意思处理",
         "consequence": "肉够分，夜里你睡不着",
-        "tags": []
+        "tags": [
+          "cx_trki6z"
+        ]
       },
       {
         "id": "c",
         "text": "你只取公兽，母兽驱走",
         "consequence": "收获减半，无人再争",
-        "tags": []
+        "tags": [
+          "cx_sv6aeg"
+        ]
       }
     ],
     "recap": "怀崽母兽",
@@ -3688,19 +4056,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你去对质并要求赔偿晒盐日",
         "consequence": "邻户赔了工，关系破了",
-        "tags": []
+        "tags": [
+          "cx_lvrf4s"
+        ]
       },
       {
         "id": "b",
         "text": "你先修复闸再暗中查脚印",
         "consequence": "闸修好，脚印对上外村人",
-        "tags": []
+        "tags": [
+          "cx_1ipax0g"
+        ]
       },
       {
         "id": "c",
         "text": "你联合几户轮流夜守闸",
         "consequence": "此后没再被拧开",
-        "tags": []
+        "tags": [
+          "cx_1ebzwxs"
+        ]
       }
     ],
     "recap": "盐闸被拧",
@@ -3722,20 +4096,26 @@ module.exports={choices:[
       {
         "id": "a",
         "text": "你涉水去捞",
-        "consequence": "捞回了，衣裤全湿",
-        "tags": []
+        "consequence": "捞回了，下裳湿透",
+        "tags": [
+          "cx_18rxqto"
+        ]
       },
       {
         "id": "b",
         "text": "你做新的替代，不追究",
         "consequence": "包没了，孩子学到轻省的教训",
-        "tags": []
+        "tags": [
+          "cx_12tcvdb"
+        ]
       },
       {
         "id": "c",
         "text": "你让孩子自己想办法并陪伴",
         "consequence": "孩子用钩捞回一半，针锈了",
-        "tags": []
+        "tags": [
+          "cx_1hm7fsr"
+        ]
       }
     ],
     "recap": "针线包落河",
@@ -3757,19 +4137,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你礼貌拒绝并解释身体原因",
         "consequence": "有人讪笑，主人点头理解",
-        "tags": []
+        "tags": [
+          "cx_ogaou2"
+        ]
       },
       {
         "id": "b",
         "text": "你只沾唇示意，把酒换给地面祭",
         "consequence": "场面圆过去，你保持清醒",
-        "tags": []
+        "tags": [
+          "cx_185qi5v"
+        ]
       },
       {
         "id": "c",
         "text": "你喝下但立刻找可靠的人看着你",
         "consequence": "你不适了一阵，被人护着没出事",
-        "tags": []
+        "tags": [
+          "cx_u7p75b"
+        ]
       }
     ],
     "recap": "不明的酒",
@@ -3789,19 +4175,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你全部丢弃霉种并缩小播种",
         "consequence": "出苗齐，收成面积小",
-        "tags": []
+        "tags": [
+          "cx_ye2mq2"
+        ]
       },
       {
         "id": "b",
         "text": "你严格挑拣，只播干净的",
         "consequence": "费时费眼，苗尚可",
-        "tags": []
+        "tags": [
+          "cx_n3q6to"
+        ]
       },
       {
         "id": "c",
         "text": "你把霉种单独试播边角观察",
         "consequence": "边角失败，主田安全",
-        "tags": []
+        "tags": [
+          "cx_cfg1qi"
+        ]
       }
     ],
     "recap": "霉种一角",
@@ -3819,19 +4211,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你朝像本营的火走",
         "consequence": "走对了，训斥少不了",
-        "tags": []
+        "tags": [
+          "cx_gv9hj9"
+        ]
       },
       {
         "id": "b",
         "text": "你朝更亮处走求问",
         "consequence": "那是外族猎队，他们指了路也收了你一把干肉",
-        "tags": []
+        "tags": [
+          "cx_1n7wvsz"
+        ]
       },
       {
         "id": "c",
         "text": "你原地生小火等雾散",
         "consequence": "雾散后自己认路，耗尽半日",
-        "tags": []
+        "tags": [
+          "cx_1ja8016"
+        ]
       }
     ],
     "recap": "雾中两火",
@@ -3851,19 +4249,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你投反对并公开说明理由",
         "consequence": "水规未过，富人记恨",
-        "tags": []
+        "tags": [
+          "cx_1nmikyf"
+        ]
       },
       {
         "id": "b",
         "text": "你投赞成以求自己灌溉优先",
         "consequence": "你水顺了，夜里不安",
-        "tags": []
+        "tags": [
+          "cx_1b0qnv8"
+        ]
       },
       {
         "id": "c",
         "text": "你弃权并提议另开专议听穷人",
         "consequence": "专议召开，最终折中",
-        "tags": []
+        "tags": [
+          "cx_e5izno"
+        ]
       }
     ],
     "recap": "水规一票",
@@ -3880,20 +4284,26 @@ module.exports={choices:[
       {
         "id": "a",
         "text": "你用毯子闷灭，舍不得水",
-        "consequence": "火灭了，毯子废了",
-        "tags": []
+        "consequence": "火灭了，毯子废了，毯边焦了一圈",
+        "tags": [
+          "cx_1qqq79e"
+        ]
       },
       {
         "id": "b",
         "text": "你用少量淡水定点浇灭火源",
         "consequence": "火灭，饮水更紧",
-        "tags": []
+        "tags": [
+          "cx_1qz3ecq"
+        ]
       },
       {
         "id": "c",
         "text": "你把着火箱扔进海里",
         "consequence": "火患解除，损失一箱给养",
-        "tags": []
+        "tags": [
+          "cx_1prqbtg"
+        ]
       }
     ],
     "recap": "船灶起火",
@@ -3911,19 +4321,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你遵守，独自续绘",
         "consequence": "星图成了，无人核对对错",
-        "tags": []
+        "tags": [
+          "cx_4hs8vs"
+        ]
       },
       {
         "id": "b",
         "text": "你找可信同伴一起完成",
         "consequence": "更快更准，秘密不再绝对",
-        "tags": []
+        "tags": [
+          "cx_j0rric"
+        ]
       },
       {
         "id": "c",
         "text": "你把星图交公以免私藏嫌疑",
         "consequence": "公藏了，你失去独占位置",
-        "tags": []
+        "tags": [
+          "cx_1kjbr3a"
+        ]
       }
     ],
     "recap": "托付星图",
@@ -3948,19 +4364,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你先冲进邻家救人",
         "consequence": "人救出，你家屋角被燎黑",
-        "tags": []
+        "tags": [
+          "cx_p1d6f5"
+        ]
       },
       {
         "id": "b",
         "text": "你先拆隔离带再回去帮",
         "consequence": "火势没窜过来，邻家损失更大",
-        "tags": []
+        "tags": [
+          "cx_1lotzmw"
+        ]
       },
       {
         "id": "c",
         "text": "你喊人分工：一队救人一队开带",
         "consequence": "两边兼顾，你喊到失声",
-        "tags": []
+        "tags": [
+          "cx_1s5pgac"
+        ]
       }
     ],
     "recap": "邻家失火",
@@ -3980,19 +4402,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你不用，按正常服役",
         "consequence": "累，但不怕被追责",
-        "tags": []
+        "tags": [
+          "cx_15e1wsj"
+        ]
       },
       {
         "id": "b",
         "text": "你用，并准备好说辞",
         "consequence": "免了役，后背发凉",
-        "tags": []
+        "tags": [
+          "cx_ukdfka"
+        ]
       },
       {
         "id": "c",
         "text": "你上交条子并说明来路",
         "consequence": "条子作废，你得了老实之名",
-        "tags": []
+        "tags": [
+          "cx_b1cmzj"
+        ]
       }
     ],
     "recap": "可疑免役条",
@@ -4016,19 +4444,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你上交村公议",
         "consequence": "公议奖你一小份，大事化了",
-        "tags": []
+        "tags": [
+          "cx_1eio5z5"
+        ]
       },
       {
         "id": "b",
         "text": "你秘密打开取一部分再封回",
         "consequence": "暴富一点，整夜做噩梦",
-        "tags": []
+        "tags": [
+          "cx_14h8mnd"
+        ]
       },
       {
         "id": "c",
         "text": "你守着箱子派人找失主",
         "consequence": "失主重谢，你成了可靠的人",
-        "tags": []
+        "tags": [
+          "cx_acf23b"
+        ]
       }
     ],
     "recap": "封蜡货箱",
@@ -4047,19 +4481,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你绕路",
         "consequence": "多耗粮，无人受伤",
-        "tags": []
+        "tags": [
+          "cx_byv2ys"
+        ]
       },
       {
         "id": "b",
         "text": "你结队持火把直穿",
         "consequence": "狼远远跟着，没扑",
-        "tags": []
+        "tags": [
+          "cx_6yh8kc"
+        ]
       },
       {
         "id": "c",
         "text": "你白天休息夜里快速通过",
         "consequence": "夜凉难走，冲突最少",
-        "tags": []
+        "tags": [
+          "cx_64hfkc"
+        ]
       }
     ],
     "recap": "死畜引狼",
@@ -4083,19 +4523,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你允许来往，自己承担闲话",
         "consequence": "孩子们快乐，你被骂",
-        "tags": []
+        "tags": [
+          "cx_8tsyff"
+        ]
       },
       {
         "id": "b",
         "text": "你禁止来往",
         "consequence": "孩子们偷见，裂痕传代",
-        "tags": []
+        "tags": [
+          "cx_1d0iasz"
+        ]
       },
       {
         "id": "c",
         "text": "你约对方家长当面定界限",
         "consequence": "定了探视规矩，紧张降温",
-        "tags": []
+        "tags": [
+          "cx_cf1rio"
+        ]
       }
     ],
     "recap": "仇家孩子",
@@ -4117,19 +4563,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你用衣物撕开接绳冒险下井",
         "consequence": "接到了，衣服没了",
-        "tags": []
+        "tags": [
+          "cx_19sngno"
+        ]
       },
       {
         "id": "b",
         "text": "你组织人去远井挑水顶着",
         "consequence": "累垮几人，撑到新绳织好",
-        "tags": []
+        "tags": [
+          "cx_6c9g55"
+        ]
       },
       {
         "id": "c",
         "text": "你拆帐篷绳应急并连夜织新绳",
         "consequence": "帐松一晚，井绳恢复",
-        "tags": []
+        "tags": [
+          "cx_1a1kgri"
+        ]
       }
     ],
     "recap": "井绳断裂",
@@ -4155,19 +4607,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你给水并离开",
         "consequence": "他活未知，你没杀人",
-        "tags": []
+        "tags": [
+          "cx_1ggr4az"
+        ]
       },
       {
         "id": "b",
         "text": "你给水并带去收容点",
         "consequence": "多了一个俘虏要养",
-        "tags": []
+        "tags": [
+          "cx_2rnxr1"
+        ]
       },
       {
         "id": "c",
         "text": "你不给，快速离开",
         "consequence": "你安全，良心沉",
-        "tags": []
+        "tags": [
+          "cx_1qq3ndx"
+        ]
       }
     ],
     "recap": "敌兵求水",
@@ -4186,19 +4644,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你偷采并接受可能的惩罚",
         "consequence": "病人好转，你被罚劳役",
-        "tags": []
+        "tags": [
+          "cx_12aozyy"
+        ]
       },
       {
         "id": "b",
         "text": "你公开请求特许",
         "consequence": "特许下来已晚半日，病人仍得救",
-        "tags": []
+        "tags": [
+          "cx_1827tmo"
+        ]
       },
       {
         "id": "c",
         "text": "你用次等草药顶替",
         "consequence": "病情缓，未根治",
-        "tags": []
+        "tags": [
+          "cx_rd1o7q"
+        ]
       }
     ],
     "recap": "禁崖药草",
@@ -4217,19 +4681,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你留下照顾父母",
         "consequence": "伴侣抱怨，家稳住",
-        "tags": []
+        "tags": [
+          "cx_nbk3oo"
+        ]
       },
       {
         "id": "b",
         "text": "你迁走并安排堂亲照顾",
         "consequence": "新地更富，孝道成了寄托",
-        "tags": []
+        "tags": [
+          "cx_1i95s5r"
+        ]
       },
       {
         "id": "c",
         "text": "你先送父母到可同行的亲戚处再迁",
         "consequence": "折中耗时，最终都动了",
-        "tags": []
+        "tags": [
+          "cx_17a4vmk"
+        ]
       }
     ],
     "recap": "迁与父母",
@@ -4251,19 +4721,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你进林采脂，可能误期",
         "consequence": "脂够了，刚好赶上窗口",
-        "tags": []
+        "tags": [
+          "cx_6v8du7"
+        ]
       },
       {
         "id": "b",
         "text": "你用次等胶凑合",
         "consequence": "出航了，中途渗水要不停舀",
-        "tags": []
+        "tags": [
+          "cx_1kmydd5"
+        ]
       },
       {
         "id": "c",
         "text": "你联合两家拼一舟先走",
         "consequence": "人挤，货少，安全到港",
-        "tags": []
+        "tags": [
+          "cx_7y2zrx"
+        ]
       }
     ],
     "recap": "树脂用尽",
@@ -4281,19 +4757,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你卖井迁居",
         "consequence": "钱在手，乡愁重",
-        "tags": []
+        "tags": [
+          "cx_1gbcuvw"
+        ]
       },
       {
         "id": "b",
         "text": "你不卖，继续守井",
         "consequence": "穷一点，根还在",
-        "tags": []
+        "tags": [
+          "cx_1dvv213"
+        ]
       },
       {
         "id": "c",
         "text": "你卖一半时段给对方共用",
         "consequence": "钱有一些，争执也有一些",
-        "tags": []
+        "tags": [
+          "cx_3ag7ox"
+        ]
       }
     ],
     "recap": "买断水井",
@@ -4318,19 +4800,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你召回产品并公开惩戒",
         "consequence": "信誉回升，人手一时怕你",
-        "tags": []
+        "tags": [
+          "cx_1nhy5vc"
+        ]
       },
       {
         "id": "b",
         "text": "你默默返工，私下警告",
         "consequence": "流出止住，规矩软",
-        "tags": []
+        "tags": [
+          "cx_upmjg7"
+        ]
       },
       {
         "id": "c",
         "text": "你让学徒自行召回并道歉",
         "consequence": "他做到了，成长快",
-        "tags": []
+        "tags": [
+          "cx_6w3zxf"
+        ]
       }
     ],
     "recap": "工序偷懒",
@@ -4354,19 +4842,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你主张照常短猎",
         "consequence": "猎有所获，有人指责你不敬",
-        "tags": []
+        "tags": [
+          "cx_g5hb8d"
+        ]
       },
       {
         "id": "b",
         "text": "你同意停猎一日改陷阱",
         "consequence": "收获少，议论停",
-        "tags": []
+        "tags": [
+          "cx_10qbaoh"
+        ]
       },
       {
         "id": "c",
         "text": "你把决定交老人，自己准备两手",
         "consequence": "老人令短猎，你执行得稳",
-        "tags": []
+        "tags": [
+          "cx_1l308r8"
+        ]
       }
     ],
     "recap": "极光停猎",
@@ -4387,19 +4881,25 @@ module.exports={choices:[
         "id": "a",
         "text": "你先自救，不纠缠旧怨",
         "consequence": "畦抢救回一点，怨气咽下",
-        "tags": []
+        "tags": [
+          "cx_1lmage1"
+        ]
       },
       {
         "id": "b",
         "text": "你要求邻人现在出力补偿",
         "consequence": "邻人出了力，关系尴尬",
-        "tags": []
+        "tags": [
+          "cx_1xfhft1"
+        ]
       },
       {
         "id": "c",
         "text": "你联合下游一起修岸",
         "consequence": "工程大，岸稳了",
-        "tags": []
+        "tags": [
+          "cx_m4xyzq"
+        ]
       }
     ],
     "recap": "河岸坍塌",

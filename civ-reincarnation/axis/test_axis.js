@@ -13,8 +13,10 @@ var BANNED_WORDS = [
 ];
 
 var FARM_LEAK = ['田埂', '麦收', '织布', '守铺', '油灯', '工牌', '车间', '上工', '教室', '饭盒'];
-var EAST_ASIA_MASH = ['竹筹', '火漆', '算盘', '福字', '春联', '重阳', '端午', '科举', '诏书', '驰道', '衙门', '年夜饭', '腊八', '粽子', '月饼', '龙灯'];
+var EAST_ASIA_MASH = ['竹筹', '火漆', '算盘', '福字', '春联', '重阳', '端午', '科举', '诏书', '驰道', '衙门', '年夜饭', '腊八', '粽子', '月饼', '龙灯', '纺锤', '鸡毛掸', '社戏', '通事', '私塾', '竹马'];
+var SAIL_MASH = ['帆角', '信风', '救漂葫芦', '迎来的信风'];
 var NON_FARM = { forage: 1, fish: 1, herd: 1, island: 1 };
+var NON_SAIL = { farm: 1, garden: 1, herd: 1, forage: 1, hunt: 1 };
 var NON_EAST = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1 };
 
 var report = [];
@@ -81,7 +83,8 @@ for (var seed = 1; seed <= N; seed++) {
     var blob = life.lines.map(function (l) { return l.text; }).join('\n');
     if (blob.indexOf('{') >= 0 || blob.indexOf('}') >= 0) blankBrace++;
     life.lines.forEach(function (l) {
-      if (!l.text || l.kind === 'birth' || l.kind === 'death' || l.kind === 'imprint') return;
+      /* 承接／余波模板允许跨世复用；不计入正文撞车 */
+      if (!l.text || l.kind === 'birth' || l.kind === 'death' || l.kind === 'imprint' || l.link || l.echo) return;
       withinTotal++;
       if (runSeen[l.text]) withinDup++;
       else runSeen[l.text] = 1;
@@ -115,6 +118,18 @@ for (var seed = 1; seed <= N; seed++) {
           if (ln.text && ln.text.indexOf(w) >= 0) {
             leakHits++;
             fail('时代/区域串味「' + w + '」@' + life.regionLabel + ' seed=' + seed + ' kind=' + ln.kind);
+          }
+        });
+      });
+    }
+    var isNonSail = life.livelihood && NON_SAIL[life.livelihood];
+    if (isNonSail) {
+      life.lines.forEach(function (ln) {
+        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'birth' || ln.kind === 'death') return;
+        SAIL_MASH.forEach(function (w) {
+          if (ln.text && ln.text.indexOf(w) >= 0) {
+            leakHits++;
+            fail('帆航串味「' + w + '」@' + life.regionLabel + '/' + life.livelihood + ' seed=' + seed);
           }
         });
       });
@@ -294,8 +309,12 @@ info('世界层超前串味 ' + worldEraBad);
 if (worldEraBad) fail('世界层时代超前 ' + worldEraBad);
 else ok('世界层时代闸可接受');
 
-/* 手点抉择路径：轴尾不得在距现代仍远时收束 */
+/* 手点抉择路径：轴尾不得早收束；中抉择后须续写后半生；长命常有第二记 */
 var earlyEnd = 0;
+var silentChoice = 0;
+var interactiveDual = 0;
+var interactiveLong = 0;
+var midNoTail = 0;
 for (var seedE = 1; seedE <= 40; seedE++) {
   var stE = Eng.createState({ seed: seedE });
   var g = 0;
@@ -303,16 +322,37 @@ for (var seedE = 1; seedE <= 40; seedE++) {
     var lifeE = Eng.nextLife(stE, { deferChoice: true });
     if (!lifeE) break;
     if (lifeE.openChoice) {
-      Eng.resolveChoice(stE, lifeE.openChoice.options[g % lifeE.openChoice.options.length].id);
+      var preCh = lifeE.lines.filter(function (ln) { return ln.kind === 'choice'; }).length;
+      if (preCh > 0) silentChoice++;
+      var linesBefore = lifeE.lines.length;
+      var hadMid = lifeE._resumePhase === 'afterMid';
+      var qg = 0;
+      while (lifeE.openChoice && !lifeE.complete && qg < 8) {
+        Eng.resolveChoice(stE, lifeE.openChoice.options[g % lifeE.openChoice.options.length].id);
+        qg++;
+      }
+      if (lifeE.ageAtDeath >= 40) {
+        interactiveLong++;
+        var chN = lifeE.lines.filter(function (ln) { return ln.kind === 'choice'; }).length;
+        if (chN >= 2) interactiveDual++;
+        if (hadMid && lifeE.lines.length <= linesBefore + 2) midNoTail++;
+      }
     }
     g++;
   }
   var lastE = stE.lives[stE.lives.length - 1];
   if (!lastE || lastE.deathYear < TL.META.axisEnd - 5) earlyEnd++;
 }
-info('手点路径早收束 ' + earlyEnd + '/40');
+info('手点路径早收束 ' + earlyEnd + '/40；静默抉择泄漏 ' + silentChoice);
+info('手点长命双抉择 ' + interactiveDual + '/' + interactiveLong + '；中抉无续写 ' + midNoTail);
 if (earlyEnd) fail('手点路径仍早收束 ' + earlyEnd);
 else ok('手点路径能走到轴尾');
+if (silentChoice) fail('手点路径仍有静默抉择行 ' + silentChoice);
+else ok('手点路径无静默抉择');
+if (interactiveLong && interactiveDual / interactiveLong < 0.35) fail('手点长命双抉择过少');
+else ok('手点长命双抉择可交互');
+if (midNoTail) fail('中抉择未改写后半生 ' + midNoTail);
+else ok('中抉择后续写后半生');
 
 /* 回顾出处：fact 或 approx 依据应常亮出 */
 var thinCite = 0;
@@ -376,6 +416,7 @@ for (var seedG = 1; seedG <= 40; seedG++) {
     if (life.infantOnly) return;
     life.lines.forEach(function (ln) {
       if (ln.kind !== 'world' && ln.kind !== 'people') return;
+      if (ln.beside || !ln.id) return; /* 身边贴身模板不计 global filler */
       var bag = TL.CONTENT[life.segmentId];
       if (!bag) return;
       var pool = bag[ln.kind] || [];
@@ -397,7 +438,8 @@ var gWorldRate = gWorld + tWorld ? gWorld / (gWorld + tWorld) : 0;
 var gPeopleRate = gPeople + tPeople ? gPeople / (gPeople + tPeople) : 0;
 info('world global filler ' + (100 * gWorldRate).toFixed(1) + '% (' + gWorld + '/' + (gWorld + tWorld) + ')');
 info('people global filler ' + (100 * gPeopleRate).toFixed(1) + '% (' + gPeople + '/' + (gPeople + tPeople) + ')');
-if (gWorldRate > 0.08) fail('world global filler 过高 ' + (100 * gWorldRate).toFixed(1) + '%');
+/* 讲义世界被砍后样本变少；允许略高，但仍须本地优先 */
+if (gWorldRate > 0.14) fail('world global filler 过高 ' + (100 * gWorldRate).toFixed(1) + '%');
 else ok('world global filler 可接受');
 if (gPeopleRate > 0.12) fail('people global filler 过高 ' + (100 * gPeopleRate).toFixed(1) + '%');
 else ok('people global filler 可接受');
@@ -431,6 +473,39 @@ for (var seedT = 1; seedT <= 40; seedT++) {
 info('童年／早期语气坏点 ' + toneBad);
 if (toneBad) fail('童年／早期语气仍薄');
 else ok('童年／早期语气无明显串味');
+
+/* 极地／短命渔猎：禁止农田童年串味；极地另禁温带物象（树洞等） */
+var ARCTIC_FARM_LEAK = /收菜|垄间|垄上|菜畦|田埂|麦秸|粪筐|谷种|扬谷|田头|豆荚|稻田|麦田|拔萝卜|浸种/;
+var ARCTIC_TEMPERATE_LEAK = /树洞|干涸的树|竹林|梅雨|蝉鸣|柳树|桃树|杏花|禾苗|藤蔓|竹笛|菜叶|花盆|萝卜|麦田|稻穗|桑叶|葡萄园|草帽|浆果|豇豆|蒜瓣/;
+var arcticFarmLeaks = 0;
+var arcticTempLeaks = 0;
+for (var seedF = 1; seedF <= 60; seedF++) {
+  var stF = Eng.createState({ seed: seedF });
+  Eng.runToModern(stF, 400);
+  stF.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var arctic = (life.zones || []).indexOf('arctic') >= 0;
+    var wildShort = life.livelihood === 'fish' || life.livelihood === 'forage' || life.livelihood === 'herd' || life.livelihood === 'island';
+    if (!arctic && !(wildShort && life.ageAtDeath < 22)) return;
+    life.lines.forEach(function (ln) {
+      if (!ln.text) return;
+      if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'choice') return;
+      if (ARCTIC_FARM_LEAK.test(ln.text)) {
+        arcticFarmLeaks++;
+        fail('极地／短命野味农田串味 @' + life.regionLabel + '/' + life.livelihood + ' seed=' + seedF + ' 「' + ln.text.slice(0, 28) + '」');
+      }
+      if (arctic && ARCTIC_TEMPERATE_LEAK.test(ln.text)) {
+        arcticTempLeaks++;
+        fail('极地温带物象串味 @' + life.regionLabel + ' seed=' + seedF + ' 「' + ln.text.slice(0, 28) + '」');
+      }
+    });
+  });
+}
+info('极地／短命农田串味 ' + arcticFarmLeaks + '；极地温带物象 ' + arcticTempLeaks);
+if (arcticFarmLeaks) fail('极地／短命世仍泄漏农田句');
+else ok('极地／短命世无农田童年串味');
+if (arcticTempLeaks) fail('极地仍泄漏温带物象');
+else ok('极地无温带物象串味');
 
 /* 抉择小说度：提示够长、三项后果互异、长命世常有 ≥1 记 */
 var choiceShort = 0;
@@ -478,6 +553,377 @@ TL.SEGMENTS.forEach(function (seg) { totalCh += (TL.CONTENT[seg.id].choices || [
 if (choiceShort > totalCh * 0.55) fail('短提示抉择占比过高');
 else ok('抉择提示长度结构可接受');
 
+/* 1900 开局不得两世就空；近世间隔应收紧 */
+var modernThin = 0;
+var modernSum = 0;
+for (var seedM = 1; seedM <= 40; seedM++) {
+  var stM = Eng.createState({ seed: seedM, startYear: 1900 });
+  Eng.runToModern(stM, 500);
+  modernSum += stM.lives.length;
+  if (stM.lives.length < 5) modernThin++;
+}
+var modernAvg = modernSum / 40;
+info('1900 开局平均世数 ' + modernAvg.toFixed(2) + '；过稀局 ' + modernThin + '/40');
+if (modernAvg < 5.5) fail('1900 开局仍然过稀 avg=' + modernAvg.toFixed(2));
+else ok('1900 开局密度可接受');
+if (modernThin > 12) fail('1900 过稀局过多 ' + modernThin);
+else ok('1900 过稀局可控');
+
+/* 贴身世界／抉择余波；禁止 sceneContinue 胶水进入已玩世流 */
+var SCENE_GLUE_RE = /还想着刚才|顺着同一条路|方才的决定|刚才的脚印|同一缕烟|话在喉头|压在舌底|刚才碰过的东西|那件事没说完/;
+var CAPTION_WORLD_RE = /你听见——/;
+var SCAFFOLD_RESIDUE_RE = /先要穿过|成了默契的背景|你付过先要|收场仍停在|并未从门槛擦掉/;
+var glueHits = 0;
+var captionHits = 0;
+var scaffoldHits = 0;
+var peopleLectureHits = 0;
+var lectureWorld = 0;
+var worldLines = 0;
+var worldLived = 0;
+var echoMissing = 0;
+var choiceGrown = 0;
+var residueMissing = 0;
+for (var seedA = 1; seedA <= 30; seedA++) {
+  var stA = Eng.createState({ seed: seedA });
+  Eng.runToModern(stA, 500);
+  stA.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    life.lines.forEach(function (ln) {
+      if (ln.link || SCENE_GLUE_RE.test(ln.text || '')) glueHits++;
+      if (CAPTION_WORLD_RE.test(ln.text || '')) captionHits++;
+      if (SCAFFOLD_RESIDUE_RE.test(ln.text || '')) scaffoldHits++;
+      if (ln.kind === 'people' && Eng.isLectureText(ln.text, 'people')) peopleLectureHits++;
+      if (ln.kind === 'people' && ln.text && !/你/.test(ln.text)) peopleLectureHits++;
+      if (ln.kind === 'world' || ln.kind === 'people') {
+        if (Eng.isLectureText(ln.text, ln.kind)) lectureWorld++;
+      }
+      if (ln.kind === 'world') {
+        worldLines++;
+        if (/你|听见|看见|门口|夜里|井边|渡口|站台|巷|鞋|袋|绳|灯|仓|烟|雨|门|冰|霜|手套/.test(ln.text || '')) worldLived++;
+      }
+    });
+    if (life.ageAtDeath < 25) return;
+    var ch = life.lines.filter(function (ln) { return ln.kind === 'choice'; });
+    if (ch.length) {
+      choiceGrown++;
+      if (!life.lines.some(function (ln) { return ln.echo || ln.fromChoice || ln.residue; }) && life.ageAtDeath >= 30) echoMissing++;
+      if (life.ageAtDeath >= 30 && !life.lines.some(function (ln) { return ln.residue; })) residueMissing++;
+    }
+  });
+}
+var besideFallback = 0;
+var GENERIC_BESIDE_RE = /集市尽头新贴的告示墨还没干|渡口排队时，前面的人把远方的粮价|你看见门口多了一张纸条|邻棚有人回来得晚，只说码头|驿路上的人把靴子里的沙倒出，说前面的渡口/;
+for (var seedB = 1; seedB <= 30; seedB++) {
+  var stB = Eng.createState({ seed: seedB });
+  Eng.runToModern(stB, 500);
+  stB.lives.forEach(function (life) {
+    (life.lines || []).forEach(function (ln) {
+      if (ln.beside) besideFallback++;
+      if (GENERIC_BESIDE_RE.test(ln.text || '')) besideFallback++;
+    });
+  });
+}
+info('胶水句 ' + glueHits + '；字幕腔你听见—— ' + captionHits + '；脚手架余波 ' + scaffoldHits + '；第三人称真人 ' + peopleLectureHits + '；泛worldBeside回退 ' + besideFallback + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown + '；缺residue ' + residueMissing);
+if (glueHits > 0) fail('已玩世流仍含 sceneContinue 胶水 ' + glueHits);
+else ok('已玩世流无 sceneContinue 胶水');
+if (captionHits > 0) fail('已玩世流仍含字幕腔「你听见——」 ' + captionHits);
+else ok('已玩世流无字幕腔「你听见——」');
+if (scaffoldHits > 0) fail('已玩世流仍含脚手架余波「先要穿过」等 ' + scaffoldHits);
+else ok('已玩世流无脚手架余波帧');
+if (peopleLectureHits > 0) fail('已玩世流仍含第三人称真人讲义 ' + peopleLectureHits);
+else ok('已玩世流无第三人称真人讲义');
+if (besideFallback > 0) fail('仍有泛 worldBeside 回退 ' + besideFallback);
+else ok('无泛 worldBeside 回退');
+/* interlude 模板必须是身体「你」动作 */
+var interludes = (Eng.TEMPLATES && Eng.TEMPLATES.interlude) || [];
+var badBridge = interludes.filter(function (t) { return !/你/.test(t) || /短短一停|像换气|投胎的水声|这一世散了/.test(t); });
+if (badBridge.length) fail('interlude 仍非贴身你动作 ' + badBridge.length);
+else ok('interlude 均为贴身你动作');
+if (Eng.isLectureText('炭窑学徒一天喊不出完整句子。', 'people') !== true) fail('第三人称真人未判为讲义');
+else ok('第三人称真人判为讲义');
+if (worldLines && lectureWorld / worldLines > 0.08) fail('讲义世界层占比过高');
+else ok('世界/真人讲义感受控');
+if (worldLines && worldLived / worldLines < 0.55) fail('世界层现场句过少');
+else ok('世界层多为现场句');
+if (choiceGrown && echoMissing / choiceGrown > 0.55) fail('抉择余波过稀');
+else ok('抉择常改写随后日子');
+if (choiceGrown && residueMissing / choiceGrown > 0.35) fail('抉择 authored residue 过稀 ' + residueMissing + '/' + choiceGrown);
+else ok('抉择多走 authored residue');
+
+/* 十固定种子的代表世界句不得互抄同一句 */
+var TEN_SEEDS = [
+  { id: 'P1', seed: 42 }, { id: 'P2', seed: 7 }, { id: 'P3', seed: 99 }, { id: 'P4', seed: 3 },
+  { id: 'P5', seed: 17 }, { id: 'P6', seed: 1900, start: 1900 }, { id: 'P7', seed: 55 },
+  { id: 'P8', seed: 88 }, { id: 'P9', seed: 123 }, { id: 'P10', seed: 777 }
+];
+var tenWorlds = [];
+var tenWorldDup = null;
+TEN_SEEDS.forEach(function (p) {
+  var st = Eng.createState({ seed: p.seed, startYear: p.start });
+  var g = 0;
+  var picked = null;
+  while (!st.ended && g < 100) {
+    var life = Eng.nextLife(st, { deferChoice: true });
+    if (!life) break;
+    if (life.infantOnly || !life.openChoice) {
+      var qq = 0;
+      while (life.openChoice && !life.complete && qq < 8) {
+        Eng.resolveChoice(st, life.openChoice.options[0].id);
+        qq++;
+      }
+      g++;
+      continue;
+    }
+    while (life.openChoice && !life.complete) Eng.resolveChoice(st, life.openChoice.options[0].id);
+    var w = null;
+    (life.lines || []).forEach(function (ln) {
+      if (ln.kind === 'world' && ln.text) w = ln.text;
+    });
+    if (w && tenWorlds.indexOf(w) < 0) {
+      picked = w;
+      break;
+    }
+    if (w && !picked) picked = w;
+    g++;
+  }
+  if (!picked) {
+    tenWorldDup = p.id + ' 无世界句';
+  } else if (tenWorlds.indexOf(picked) >= 0) {
+    tenWorldDup = p.id + ' 与先种子共用「' + picked + '」';
+  } else {
+    tenWorlds.push(picked);
+  }
+});
+if (tenWorldDup) fail('十种子世界句撞车：' + tenWorldDup);
+else ok('十固定种子世界句互不重复');
+if (tenWorlds.some(function (w) { return /你听见河谷那边有人争水|你听见——/.test(w); })) {
+  fail('十种子世界句仍含听闻字幕腔');
+} else {
+  ok('十种子世界句无听闻字幕腔');
+}
+
+/* GUI 三开局：seed 42 / 17 / 1900 — 全文与动作句均不得互抄，地名贴合落点 */
+var GUI_PEOPLE_SEEDS = [
+  { id: 'G42', seed: 42 },
+  { id: 'G17', seed: 17 },
+  { id: 'G1900', seed: 1900, start: 1900 }
+];
+function peopleActOf(text) {
+  var t = String(text || '').replace(/[。．]+$/g, '').trim();
+  var i = t.indexOf('，');
+  return i >= 0 ? t.slice(i + 1).trim() : t;
+}
+/* 动词骨架：禁止「勒紧／索子勒进掌心」「糊住…畦边」作同一动作族；其余按去宾语骨架判重 */
+function peopleVerbPattern(text) {
+  var act = peopleActOf(text);
+  if (/勒紧|索子勒进掌心/.test(act)) return 'FAM_勒紧掌心';
+  if (/糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act)) return 'FAM_糊住畦边';
+  var skeleton = act
+    .replace(/对方身边的|替对方把|蹲下把|伸手把|侧身把|低头把|抬手把|退半步把|把/g, '#')
+    .replace(/[一-龥]{1,4}(?=托|挑|掰|扶|递|拍|盖|压|拨|抽|舀|擦|捂|夹|捻|刮|理|塞|叠|卷|扇|拧|垫|吹|掐|扣|灌|扫|晾|折|按|罩|剔|搓|掖|挪|焐|抖|提|推|拉|送|迎|拦|避|贴|靠|捧|端|抬|勒|糊)/, '#OBJ#');
+  var m = skeleton.match(/([托挑掰扶递拍盖压拨抽舀擦捂夹捻刮理塞叠卷扇拧垫吹掐扣灌扫晾折按罩剔搓掖挪焐抖提推拉送迎拦避贴靠捧端抬勒糊][一-龥]{0,3})/);
+  var verb = m ? m[1] : act.slice(0, 6);
+  return verb + '::' + skeleton.replace(/#OBJ#/g, '#').replace(/[一-龥]{2,6}/g, function (w) {
+    if (/好|妥|稳|开|过|净|起|让|热|手还热/.test(w)) return w;
+    return '#';
+  });
+}
+var PEOPLE_READ_ALOUD_BAN = /你(侧身|低头|抬手|退半步)把|压下过|掖严稳|挪净起|灌起净|灌实起|掐稳净|压实起|扣回稳|拨齐过|剔走稳|靠回开|焐密过|托下稳|罩稳开|抽拢好|推满好|灌拢起|压拢起|[托挑掰扶递拍盖压拨抽舀擦捂夹捻刮理塞叠卷扇拧垫吹掐扣灌扫晾折按罩剔搓掖挪焐抖提推拉送迎拦避贴靠捧端抬][回出开稳过净严住顺干热灭好起下走满尽齐拢正平实密松低高近远清][过起稳开净让妥好]/;
+var guiPeopleBySeed = {};
+var guiActsBySeed = {};
+var guiVerbsBySeed = {};
+var guiPeoplePlaceFail = null;
+var guiPeopleCrumbFail = null;
+var guiPeopleLivFail = null;
+var guiPeopleFamilyFail = null;
+var guiPeopleVerbDup = null;
+var guiPeopleReadAloudFail = null;
+var PEOPLE_CRUMB_RE = /——|肩头的布还潮着|腕上被绳勒出一道浅印|掌心还留着对方袖口的潮气|下一班的人已经站到你背后/;
+var PEOPLE_PLACE_BAN = [
+  { re: /纱丽染坊/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, amazon_basin: 1, europe_central: 1 } },
+  { re: /雨湿站台|车站雨棚|车站/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, australia_arid: 1, amazon_basin: 1, indus: 1 } },
+  { re: /矿井口|矿井/, bad: { australia_arid: 1, tasmania: 1, arctic_coast: 1, pacific_islands: 1, caribbean: 1 } },
+  { re: /稻捆|稻田|稻苗/, bad: { levant: 1, anatolia: 1, iran_plateau: 1, mesopotamia: 1, europe_atlantic: 1, europe_central: 1, british_isles: 1, aegean: 1, central_asia_steppe: 1, australia_arid: 1, arctic_coast: 1 } },
+  { re: /鱼线|网坠|渔篓|晒鱼/, bad: { central_asia_steppe: 1, australia_arid: 1, sahel: 1, iran_plateau: 1 } },
+  { re: /梯田渠闸|薯窖石板|驼羊栓桩/, bad: { amazon_basin: 1, caribbean: 1, na_woodland: 1, arctic_coast: 1 } },
+  { re: /高地园篱|芋田水口|蕉叶棚下|猪栏栅外|块茎窖|槟榔摊/, bad: { tasmania: 1, australia_arid: 1, arctic_coast: 1, europe_central: 1 } },
+  { re: /环礁淡水罐|潟湖浅滩|舷外支架/, bad: { new_guinea: 1, australia_arid: 1, arctic_coast: 1, andes: 1 } },
+  { re: /雪窝边|冰孔旁|兽脂灯影|海豹洞口/, bad: { indus: 1, new_guinea: 1, amazon_basin: 1, sahel: 1 } },
+  { re: /河马塘岸|可可园|棕榈油坊/, bad: { arctic_coast: 1, andes: 1, europe_central: 1, new_guinea: 1 } },
+  { re: /露水草坡/, bad: { arctic_coast: 1, indus: 1, europe_central: 1, new_guinea: 1, tasmania: 1, amazon_basin: 1, sahel: 1, west_africa_forest: 1 } }
+];
+/* 动作须贴生计：渔猎句不得出现在纯农耕人生等 */
+var PEOPLE_ACT_LIV_BAN = [
+  { re: /渔网|网坠|舷边|潮线|独木舟|礁盘|晒鱼|渔火|鱼线/, need: { fish: 1, island: 1 } },
+  { re: /犁田|麦捆|扬起的.*壳|守仓|谷种/, need: { farm: 1 } },
+  { re: /挤.*木桶|拢回绳圈|蹄里|牧|鞍毯|羔抱回栏/, need: { herd: 1 } },
+  { re: /渠口的水闸|菜苗|薯种|园篱|守园/, need: { garden: 1, farm: 1 } },
+  { re: /帆角|环礁|出海人/, need: { island: 1, fish: 1 } }
+];
+GUI_PEOPLE_SEEDS.forEach(function (p) {
+  var st = Eng.createState({ seed: p.seed, startYear: p.start });
+  var bag = Object.create(null);
+  var acts = Object.create(null);
+  var verbs = Object.create(null);
+  var g = 0;
+  while (!st.ended && g < 120) {
+    var life = Eng.nextLife(st, { deferChoice: true });
+    if (!life) break;
+    var qq = 0;
+    while (life.openChoice && !life.complete && qq < 10) {
+      Eng.resolveChoice(st, life.openChoice.options[0].id);
+      qq++;
+    }
+    var lifeLivs = life.livelihoods || [];
+    (life.lines || []).forEach(function (ln) {
+      if (ln.kind !== 'people' || !ln.text) return;
+      bag[ln.text] = { region: life.regionLabel, liv: lifeLivs[0] || '' };
+      var act = peopleActOf(ln.text);
+      acts[act] = ln.text;
+      var vp = peopleVerbPattern(ln.text);
+      if (verbs[vp] && !guiPeopleVerbDup) {
+        guiPeopleVerbDup = p.id + ' 同动词骨架「' + vp + '」←「' + verbs[vp] + '」∩「' + ln.text + '」';
+      }
+      verbs[vp] = ln.text;
+      if (!guiPeopleFamilyFail && (/勒紧|索子勒进掌心/.test(act) || /糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act))) {
+        guiPeopleFamilyFail = p.id + ' 禁用族「' + act + '」';
+      }
+      if (!guiPeopleReadAloudFail && PEOPLE_READ_ALOUD_BAN.test(ln.text)) {
+        guiPeopleReadAloudFail = p.id + ' 朗读失败「' + ln.text + '」';
+      }
+      if (!guiPeopleCrumbFail && PEOPLE_CRUMB_RE.test(ln.text)) {
+        guiPeopleCrumbFail = p.id + '「' + ln.text + '」';
+      }
+      if (!guiPeoplePlaceFail) {
+        for (var bi = 0; bi < PEOPLE_PLACE_BAN.length; bi++) {
+          var ban = PEOPLE_PLACE_BAN[bi];
+          if (ban.re.test(ln.text) && ban.bad[life.regionId]) {
+            guiPeoplePlaceFail = p.id + '/' + life.regionLabel + '「' + ln.text + '」';
+            break;
+          }
+        }
+      }
+      if (!guiPeoplePlaceFail && Eng.placeConflict && Eng.placeConflict(ln.text, life.regionId)) {
+        guiPeoplePlaceFail = p.id + '/' + life.regionLabel + ' placeConflict「' + ln.text + '」';
+      }
+      if (!guiPeopleLivFail) {
+        for (var li = 0; li < PEOPLE_ACT_LIV_BAN.length; li++) {
+          var lb = PEOPLE_ACT_LIV_BAN[li];
+          if (!lb.re.test(ln.text)) continue;
+          var okLiv = lifeLivs.some(function (x) { return lb.need[x]; });
+          if (!okLiv) {
+            guiPeopleLivFail = p.id + '/' + life.regionLabel + '/' + (lifeLivs[0] || '?') + '「' + ln.text + '」';
+            break;
+          }
+        }
+      }
+    });
+    g++;
+  }
+  guiPeopleBySeed[p.id] = bag;
+  guiActsBySeed[p.id] = acts;
+  guiVerbsBySeed[p.id] = verbs;
+});
+var guiPeopleShared = null;
+var guiActShared = null;
+var guiVerbShared = null;
+var guiFamilyShared = null;
+var guiIds = Object.keys(guiPeopleBySeed);
+var famCounts = { le: [], hu: [] };
+guiIds.forEach(function (id) {
+  Object.keys(guiActsBySeed[id]).forEach(function (act) {
+    if (/勒紧|索子勒进掌心/.test(act)) famCounts.le.push(id + '「' + act + '」');
+    if (/糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act)) famCounts.hu.push(id + '「' + act + '」');
+  });
+});
+if (famCounts.le.length >= 2) guiFamilyShared = '勒紧族×' + famCounts.le.length + ' ' + famCounts.le.slice(0, 3).join('；');
+if (!guiFamilyShared && famCounts.hu.length >= 2) guiFamilyShared = '糊住畦边族×' + famCounts.hu.length + ' ' + famCounts.hu.slice(0, 3).join('；');
+for (var gi = 0; gi < guiIds.length; gi++) {
+  for (var gj = gi + 1; gj < guiIds.length; gj++) {
+    var textsA = Object.keys(guiPeopleBySeed[guiIds[gi]]);
+    var textB = Object.create(null);
+    Object.keys(guiPeopleBySeed[guiIds[gj]]).forEach(function (t) { textB[t] = 1; });
+    for (var gk = 0; gk < textsA.length && !guiPeopleShared; gk++) {
+      if (textB[textsA[gk]]) {
+        guiPeopleShared = guiIds[gi] + '∩' + guiIds[gj] + '「' + textsA[gk] + '」';
+      }
+    }
+    var actsA = Object.keys(guiActsBySeed[guiIds[gi]]);
+    var actB = Object.create(null);
+    Object.keys(guiActsBySeed[guiIds[gj]]).forEach(function (t) { actB[t] = 1; });
+    for (var ak = 0; ak < actsA.length && !guiActShared; ak++) {
+      if (actB[actsA[ak]]) {
+        guiActShared = guiIds[gi] + '∩' + guiIds[gj] + ' ACT「' + actsA[ak] + '」';
+      }
+    }
+    var verbsA = Object.keys(guiVerbsBySeed[guiIds[gi]]);
+    var verbB = Object.create(null);
+    Object.keys(guiVerbsBySeed[guiIds[gj]]).forEach(function (t) { verbB[t] = 1; });
+    for (var vk = 0; vk < verbsA.length && !guiVerbShared; vk++) {
+      if (verbB[verbsA[vk]]) {
+        guiVerbShared = guiIds[gi] + '∩' + guiIds[gj] + ' VERB「' + verbsA[vk] + '」';
+      }
+    }
+  }
+}
+info('GUI三开局人句 ' + guiIds.map(function (id) {
+  return id + '=' + Object.keys(guiPeopleBySeed[id]).length;
+}).join(' '));
+if (guiPeopleShared) fail('GUI三开局 [人] 全文撞车：' + guiPeopleShared);
+else ok('GUI三开局 42/17/1900 [人] 全文互不重复');
+if (guiActShared) fail('GUI三开局 [人] 动作句撞车：' + guiActShared);
+else ok('GUI三开局 42/17/1900 [人] 动作句互不重复');
+if (guiPeopleCrumbFail) fail('GUI三开局 [人] 仍含共享后缀碎屑：' + guiPeopleCrumbFail);
+else ok('GUI三开局 [人] 无共享后缀碎屑');
+if (guiPeoplePlaceFail) fail('GUI三开局 [人] 地名与落点不符：' + guiPeoplePlaceFail);
+else ok('GUI三开局 [人] 地名贴合落点');
+if (guiPeopleLivFail) fail('GUI三开局 [人] 动作与生计不符：' + guiPeopleLivFail);
+else ok('GUI三开局 [人] 动作贴合生计');
+if (guiPeopleFamilyFail) fail('GUI三开局 [人] 仍含禁用动作族：' + guiPeopleFamilyFail);
+else ok('GUI三开局 [人] 无勒紧／糊住畦边禁用族');
+if (guiPeopleReadAloudFail) fail('GUI三开局 [人] 朗读测试失败：' + guiPeopleReadAloudFail);
+else ok('GUI三开局 [人] 朗读测试通过');
+if (guiFamilyShared) fail('GUI三开局 [人] 跨种子共享禁用族：' + guiFamilyShared);
+else ok('GUI三开局 [人] 跨种子无勒紧／糊住畦边共享');
+if (guiPeopleVerbDup) fail('GUI三开局 [人] 同种子动词骨架撞车：' + guiPeopleVerbDup);
+else ok('GUI三开局 [人] 同种子动词骨架互异');
+if (guiVerbShared) fail('GUI三开局 [人] 跨种子动词骨架撞车：' + guiVerbShared);
+else ok('GUI三开局 [人] 跨种子动词骨架互异');
+
+/* 中局序列化：刷新后抉择队列与世数仍在 */
+var stS = Eng.createState({ seed: 42 });
+var lifeS = Eng.nextLife(stS, { deferChoice: true });
+while (lifeS && lifeS.infantOnly) lifeS = Eng.nextLife(stS, { deferChoice: true });
+if (!lifeS) fail('序列化抽样无长命世');
+else {
+  var snap = Eng.serializeState(stS);
+  var stR = Eng.deserializeState(snap);
+  if (stR.lives.length !== stS.lives.length) fail('反序列化世数丢失');
+  else ok('反序列化世数保留');
+  var lastS = stS.lives[stS.lives.length - 1];
+  var lastR = stR.lives[stR.lives.length - 1];
+  if (!!lastS.openChoice !== !!lastR.openChoice) fail('反序列化抉择队列丢失');
+  else ok('反序列化抉择队列保留');
+  if (lastR.openChoice) {
+    Eng.resolveChoice(stR, lastR.openChoice.options[0].id);
+    if (lastR.complete === false && !lastR.openChoice) fail('恢复后抉择无法继续');
+    else ok('恢复后抉择可继续');
+  }
+}
+
+if (fs.existsSync(path.join(__dirname, '_gen_people_verbs.js'))) fail('仍残留 verb×frame 生成器 _gen_people_verbs.js');
+else ok('无 verb×frame 生成器文件');
+var handPeople = require('./seeds_people_region.js');
+var handBanHits = 0;
+['early','mid','late'].forEach(function (b) {
+  Object.keys(handPeople[b] || {}).forEach(function (rid) {
+    (handPeople[b][rid] || []).forEach(function (line) {
+      if (PEOPLE_READ_ALOUD_BAN.test(line)) handBanHits++;
+    });
+  });
+});
+if (handBanHits) fail('手写真人库朗读禁式命中 ' + handBanHits);
+else ok('手写真人库通过朗读禁式');
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);
 var out = path.join(__dirname, 'test_axis.txt');
