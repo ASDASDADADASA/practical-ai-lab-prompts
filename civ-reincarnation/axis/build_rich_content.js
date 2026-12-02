@@ -31,11 +31,15 @@ function asLivedBeside(text) {
   return null;
 }
 
-/* 真人句必须已是「你」贴身；第三人称讲义直接丢弃，不粘贴进伪现场 */
+/* 真人句必须已是「你」贴身动作；旁白／讲义（你未必…）直接丢弃 */
 function asYouPeople(text) {
   var t = String(text || '').replace(/[。．]+$/g, '').trim();
   if (!t) return null;
   if (!/你/.test(t)) return null;
+  if (/你未必|你听说过|泥板上有|见于正史|通史/.test(t)) return null;
+  if (!/你把|你帮|你替|你蹲|你听|你跟|你给|你扶|你递|你拍|你数|你刮|你接|你让|你站|你用|你捏|你看见|你听见/.test(t)) {
+    return null;
+  }
   return t + '。';
 }
 var eraFlavor = require('./seeds_era_flavor.js');
@@ -44,6 +48,7 @@ var handX = require('./seeds_handcraft_extra.js');
 var handCells = require('./seeds_handcraft_cells.js');
 var zoneBanks = require('./seeds_zone_banks.js');
 var peopleRegion = require('./seeds_people_region.js');
+var peopleRegionMeta = require('./seeds_people_region_meta.js');
 var childhoodEra = require('./seeds_childhood_era.js');
 var choicesNovel = require('./seeds_choices_novel.js');
 var choiceResidue = require('./seeds_choice_residue.js');
@@ -499,18 +504,28 @@ function shuffle(arr, seed) {
   return a;
 }
 
-function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
+function peopleActClause(text) {
+  var t = String(text || '').replace(/[。．]+$/g, '').trim();
+  var i = t.indexOf('，');
+  return i >= 0 ? t.slice(i + 1).trim() : t;
+}
+
+function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
   var sid = seg.id;
   var era = idx; /* 0 early … 25 modern */
   var daily = [];
   var idn = 1;
   usedPeople = usedPeople || Object.create(null);
+  usedPeopleActs = usedPeopleActs || Object.create(null);
 
   function claimPeopleText(raw) {
     var you = asYouPeople(raw);
     if (!you) return null;
     if (usedPeople[you]) return null;
+    var act = peopleActClause(you);
+    if (!act || usedPeopleActs[act]) return null;
     usedPeople[you] = 1;
+    usedPeopleActs[act] = 1;
     return you;
   }
 
@@ -715,10 +730,12 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
     }
   });
 
-  /* 真人句按落点 region 注入：地名必须能落在该人生，禁止同 zone 内安第斯↔亚马孙互串 */
+  /* 真人句按落点 region 注入：地名贴合落点；动作句全局唯一；生计闸 */
   var rpBand = (peopleRegion && peopleRegion[eraBand]) || {};
+  var rpMetaBand = (peopleRegionMeta && peopleRegionMeta[eraBand]) || {};
   if (!Object.keys(rpBand).length && eraBand === 'late' && era < 21) {
     rpBand = (peopleRegion && peopleRegion.mid) || {};
+    rpMetaBand = (peopleRegionMeta && peopleRegionMeta.mid) || {};
   }
   var regionIds = Object.keys(rpBand);
   regionIds.forEach(function (rid, rix) {
@@ -738,13 +755,24 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
     var needP = 2;
     var haveP = countRegion(people);
     var srcP = zoneLinesForEra(rpBand[rid] || []);
+    var srcMeta = rpMetaBand[rid] || [];
     if (!srcP.length && eraBand === 'late' && era < 21) {
       srcP = ((peopleRegion && peopleRegion.mid) || {})[rid] || [];
+      srcMeta = ((peopleRegionMeta && peopleRegionMeta.mid) || {})[rid] || [];
     }
     var pi = srcP.length ? ((era * 3 + rix * 2) % srcP.length) : 0;
     var scanned = 0;
     while (haveP < needP && scanned < srcP.length) {
-      var youP = claimPeopleText(srcP[pi]);
+      var rawP = srcP[pi];
+      var metaP = srcMeta[pi] || null;
+      /* meta 与正文对齐：按 text 回查 */
+      if (!metaP || metaP.text !== rawP) {
+        metaP = null;
+        for (var mi = 0; mi < srcMeta.length; mi++) {
+          if (srcMeta[mi] && srcMeta[mi].text === rawP) { metaP = srcMeta[mi]; break; }
+        }
+      }
+      var youP = claimPeopleText(rawP);
       pi = (pi + 1) % srcP.length;
       scanned++;
       if (!youP) continue;
@@ -754,6 +782,11 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
       item.when = item.when || {};
       item.when.zones = zlist.slice();
       item.when.regions = [rid];
+      if (metaP && metaP.livelihoods && metaP.livelihoods.length) {
+        item.when.livelihoods = metaP.livelihoods.slice();
+      } else if (reg && reg.livelihoods && reg.livelihoods.length) {
+        item.when.livelihoods = [reg.livelihoods[0]];
+      }
       people.push(ensureZones(item));
       people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
       haveP++;
@@ -793,9 +826,10 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
 var pools = buildPools();
 var usedGlobal = Object.create(null);
 var usedPeople = Object.create(null);
+var usedPeopleActs = Object.create(null);
 var out = {};
 TL.SEGMENTS.forEach(function (seg, idx) {
-  out[seg.id] = buildSegment(seg, idx, pools, usedGlobal, usedPeople);
+  out[seg.id] = buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs);
 });
 
 var file = path.join(__dirname, 'content.fill.generated.js');

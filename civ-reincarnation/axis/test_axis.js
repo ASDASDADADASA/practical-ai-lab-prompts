@@ -702,17 +702,23 @@ if (tenWorlds.some(function (w) { return /你听见河谷那边有人争水|你�
   ok('十种子世界句无听闻字幕腔');
 }
 
-/* GUI 三开局：seed 42 / 17 / 1900 — [人] 互不重复，且地名须贴合该世落点 */
+/* GUI 三开局：seed 42 / 17 / 1900 — 全文与动作句均不得互抄，地名贴合落点 */
 var GUI_PEOPLE_SEEDS = [
   { id: 'G42', seed: 42 },
   { id: 'G17', seed: 17 },
   { id: 'G1900', seed: 1900, start: 1900 }
 ];
+function peopleActOf(text) {
+  var t = String(text || '').replace(/[。．]+$/g, '').trim();
+  var i = t.indexOf('，');
+  return i >= 0 ? t.slice(i + 1).trim() : t;
+}
 var guiPeopleBySeed = {};
+var guiActsBySeed = {};
 var guiPeoplePlaceFail = null;
 var guiPeopleCrumbFail = null;
+var guiPeopleLivFail = null;
 var PEOPLE_CRUMB_RE = /——|肩头的布还潮着|腕上被绳勒出一道浅印|掌心还留着对方袖口的潮气|下一班的人已经站到你背后/;
-/* 显式错位：这些碎屑不得出现在所列落点 */
 var PEOPLE_PLACE_BAN = [
   { re: /纱丽染坊/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, amazon_basin: 1, europe_central: 1 } },
   { re: /雨湿站台/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, australia_arid: 1, amazon_basin: 1, indus: 1 } },
@@ -723,9 +729,18 @@ var PEOPLE_PLACE_BAN = [
   { re: /河马塘岸|可可园|棕榈油坊/, bad: { arctic_coast: 1, andes: 1, europe_central: 1, new_guinea: 1 } },
   { re: /露水草坡/, bad: { arctic_coast: 1, indus: 1, europe_central: 1, new_guinea: 1, tasmania: 1, amazon_basin: 1, sahel: 1, west_africa_forest: 1 } }
 ];
+/* 动作须贴生计：渔猎句不得出现在纯农耕人生等 */
+var PEOPLE_ACT_LIV_BAN = [
+  { re: /渔网|网坠|舷边|潮线|独木舟|礁盘|晒鱼|渔火/, need: { fish: 1, island: 1 } },
+  { re: /犁田|麦捆|扬起的.*壳|守仓|谷种/, need: { farm: 1 } },
+  { re: /挤.*木桶|拢回绳圈|蹄里|牧|鞍毯|羔抱回栏/, need: { herd: 1 } },
+  { re: /渠口的水闸|菜苗|薯种|园篱|守园/, need: { garden: 1, farm: 1 } },
+  { re: /帆角|环礁|出海人/, need: { island: 1, fish: 1 } }
+];
 GUI_PEOPLE_SEEDS.forEach(function (p) {
   var st = Eng.createState({ seed: p.seed, startYear: p.start });
   var bag = Object.create(null);
+  var acts = Object.create(null);
   var g = 0;
   while (!st.ended && g < 120) {
     var life = Eng.nextLife(st, { deferChoice: true });
@@ -735,9 +750,12 @@ GUI_PEOPLE_SEEDS.forEach(function (p) {
       Eng.resolveChoice(st, life.openChoice.options[0].id);
       qq++;
     }
+    var lifeLivs = life.livelihoods || [];
     (life.lines || []).forEach(function (ln) {
       if (ln.kind !== 'people' || !ln.text) return;
-      bag[ln.text] = 1;
+      bag[ln.text] = { region: life.regionLabel, liv: lifeLivs[0] || '' };
+      var act = peopleActOf(ln.text);
+      acts[act] = ln.text;
       if (!guiPeopleCrumbFail && PEOPLE_CRUMB_RE.test(ln.text)) {
         guiPeopleCrumbFail = p.id + '「' + ln.text + '」';
       }
@@ -753,35 +771,59 @@ GUI_PEOPLE_SEEDS.forEach(function (p) {
       if (!guiPeoplePlaceFail && Eng.placeConflict && Eng.placeConflict(ln.text, life.regionId)) {
         guiPeoplePlaceFail = p.id + '/' + life.regionLabel + ' placeConflict「' + ln.text + '」';
       }
+      if (!guiPeopleLivFail) {
+        for (var li = 0; li < PEOPLE_ACT_LIV_BAN.length; li++) {
+          var lb = PEOPLE_ACT_LIV_BAN[li];
+          if (!lb.re.test(ln.text)) continue;
+          var okLiv = lifeLivs.some(function (x) { return lb.need[x]; });
+          if (!okLiv) {
+            guiPeopleLivFail = p.id + '/' + life.regionLabel + '/' + (lifeLivs[0] || '?') + '「' + ln.text + '」';
+            break;
+          }
+        }
+      }
     });
     g++;
   }
-  guiPeopleBySeed[p.id] = Object.keys(bag);
+  guiPeopleBySeed[p.id] = bag;
+  guiActsBySeed[p.id] = acts;
 });
 var guiPeopleShared = null;
+var guiActShared = null;
 var guiIds = Object.keys(guiPeopleBySeed);
-for (var gi = 0; gi < guiIds.length && !guiPeopleShared; gi++) {
-  for (var gj = gi + 1; gj < guiIds.length && !guiPeopleShared; gj++) {
-    var a = guiPeopleBySeed[guiIds[gi]];
-    var bSet = Object.create(null);
-    guiPeopleBySeed[guiIds[gj]].forEach(function (t) { bSet[t] = 1; });
-    for (var gk = 0; gk < a.length; gk++) {
-      if (bSet[a[gk]]) {
-        guiPeopleShared = guiIds[gi] + '∩' + guiIds[gj] + '「' + a[gk] + '」';
-        break;
+for (var gi = 0; gi < guiIds.length; gi++) {
+  for (var gj = gi + 1; gj < guiIds.length; gj++) {
+    var textsA = Object.keys(guiPeopleBySeed[guiIds[gi]]);
+    var textB = Object.create(null);
+    Object.keys(guiPeopleBySeed[guiIds[gj]]).forEach(function (t) { textB[t] = 1; });
+    for (var gk = 0; gk < textsA.length && !guiPeopleShared; gk++) {
+      if (textB[textsA[gk]]) {
+        guiPeopleShared = guiIds[gi] + '∩' + guiIds[gj] + '「' + textsA[gk] + '」';
+      }
+    }
+    var actsA = Object.keys(guiActsBySeed[guiIds[gi]]);
+    var actB = Object.create(null);
+    Object.keys(guiActsBySeed[guiIds[gj]]).forEach(function (t) { actB[t] = 1; });
+    for (var ak = 0; ak < actsA.length && !guiActShared; ak++) {
+      if (actB[actsA[ak]]) {
+        guiActShared = guiIds[gi] + '∩' + guiIds[gj] + ' ACT「' + actsA[ak] + '」';
       }
     }
   }
 }
 info('GUI三开局人句 ' + guiIds.map(function (id) {
-  return id + '=' + guiPeopleBySeed[id].length;
+  return id + '=' + Object.keys(guiPeopleBySeed[id]).length;
 }).join(' '));
-if (guiPeopleShared) fail('GUI三开局 [人] 句撞车：' + guiPeopleShared);
-else ok('GUI三开局 42/17/1900 [人] 句互不重复');
+if (guiPeopleShared) fail('GUI三开局 [人] 全文撞车：' + guiPeopleShared);
+else ok('GUI三开局 42/17/1900 [人] 全文互不重复');
+if (guiActShared) fail('GUI三开局 [人] 动作句撞车：' + guiActShared);
+else ok('GUI三开局 42/17/1900 [人] 动作句互不重复');
 if (guiPeopleCrumbFail) fail('GUI三开局 [人] 仍含共享后缀碎屑：' + guiPeopleCrumbFail);
 else ok('GUI三开局 [人] 无共享后缀碎屑');
 if (guiPeoplePlaceFail) fail('GUI三开局 [人] 地名与落点不符：' + guiPeoplePlaceFail);
 else ok('GUI三开局 [人] 地名贴合落点');
+if (guiPeopleLivFail) fail('GUI三开局 [人] 动作与生计不符：' + guiPeopleLivFail);
+else ok('GUI三开局 [人] 动作贴合生计');
 
 /* 中局序列化：刷新后抉择队列与世数仍在 */
 var stS = Eng.createState({ seed: 42 });
