@@ -486,7 +486,14 @@
     if (/坐月|刚收的蛋/.test(t) && (ctx.year == null || ctx.year < 0)) return false;
     /* 尼罗／新几内亚／亚马孙：禁霜盖与帐外；尼罗另禁干冷夜盖草 */
     if ((ctx.regionId === 'nile_valley' || ctx.regionId === 'new_guinea' || ctx.regionId === 'amazon_basin') && /霜夜|霜晨|霜季/.test(t)) return false;
-    if (ctx.regionId === 'amazon_basin' && /霜|灯影|写自己名字|薄空气|喘匀|继续爬/.test(t)) return false;
+    if (ctx.regionId === 'amazon_basin' && /霜|灯影|写自己名字|薄空气|喘匀|继续爬|芽眼|种薯|四角压住|防风掀|垄头点数坑位|香的一边给|浸布.*肿|火把插|摇了摇说稳了|门内接住|仓房|接班|冻裂|水瓮|压上石板|报上自己的名字/.test(t)) return false;
+    /* 亚马孙：斜插节眼只许一次 */
+    if (ctx.regionId === 'amazon_basin' && /斜插入湿土/.test(t) && ctx.runUsedText) {
+      var cutDup;
+      for (cutDup in ctx.runUsedText) {
+        if (/斜插入湿土/.test(cutDup)) return false;
+      }
+    }
     if (ctx.regionId === 'nile_valley' && /帐外|干冷夜|加盖干草|棉衣|床边|枕头|掀谷|防风掀谷/.test(t)) return false;
     /* 尼罗：晒席压石只许一次，禁第二张席／「谷」字重拍 */
     if (ctx.regionId === 'nile_valley' && /晒席/.test(t) && ctx.runUsedText) {
@@ -1009,10 +1016,10 @@
       deathText = '你在泥砖仓门口坐下合眼，渠里还有水声，' + kin7 + '把你的木铲立在一旁。';
       if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
     }
-    /* 种子 3：死在园边土台，河汊与兄长，不抄泥砖仓／畜栏／牛棚院 */
+    /* 种子 3：死在烟与棕榈叶下，不抄尼罗合眼／水声／立工具 */
     if (state.seed === 3 && region && region.id === 'amazon_basin' && life.livelihood === 'garden') {
       var kin3 = life.kin || '兄长';
-      deathText = '你在园边土台上合眼，河汊还有水声，' + kin3 + '把你的掘棍立在一旁。';
+      deathText = '雨打在棕榈叶顶上，你侧过身不再应声，' + kin3 + '用烟把你脸上的蚊虫熏开。';
       if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
     }
     life.lines.push({
@@ -1090,20 +1097,20 @@
         };
         life._nileGranary = true;
       }
-      /* 种子 3：晚抉择钉死汛前挪插条上土台，禁无下落的悬空抉择 */
+      /* 种子 3：晚抉择钉死苦汁压榨时长，禁汛前挪园骨架 */
       if (state.seed === 3 && region && region.id === 'amazon_basin' && life.livelihood === 'garden') {
         chAge = Math.min(48, ageAtDeath - 1);
         var kinLate3 = life.kin || '兄长';
         choice = {
-          id: 's3_late_flood',
-          text: '河水还在涨，低处的木薯插条园要不要挪。',
+          id: 's3_late_press',
+          text: '苦汁木薯还要不要再压一夜，' + kinLate3 + '想多压。',
           options: [
-            { id: 'a', text: '你跟' + kinLate3 + '连夜把插条挪上土台', consequence: '苗保住了，土台更挤', tags: ['s3_flood'] },
-            { id: 'b', text: '你主张加高篱基先挡一挡', consequence: '水还是漫进来半截', tags: ['s3_flood'] },
-            { id: 'c', text: '你先收块茎再谈挪园', consequence: '收了一半，余下泡坏', tags: ['s3_flood'] }
+            { id: 'a', text: '你主张再压一夜再切片上架', consequence: '苦味淡了，晾架更挤', tags: ['s3_press'] },
+            { id: 'b', text: '你主张今夜就切片上架', consequence: '架上仍湿，第二天又返潮', tags: ['s3_press'] },
+            { id: 'c', text: '你主张先尝一块再定', consequence: '舌尖发麻，还是听' + kinLate3 + '多压', tags: ['s3_press'] }
           ]
         };
-        life._amazonFlood = true;
+        life._amazonPress = true;
       }
       if (choice && choice.options && choice.options.length >= 2) {
         if (deferChoice) {
@@ -1527,34 +1534,37 @@
         late.sort(function (a, b) { return a.age - b.age; });
         life._s7NileLines = s7NileLines;
       }
-      /* 种子 3：亚马孙园圃密拍——木薯插条／河汊／园棚；不抄尼罗泥砖／畜栏／牛棚院 */
+      /* 种子 3：亚马孙园圃密拍——烧垦灰／插条／苦汁架／河汊；禁尼罗辨穗／压席／合眼立铲骨架 */
       var s3AmazonLines = null;
       if (state.seed === 3 && region.id === 'amazon_basin' && livelihood === 'garden' && kin && ageAtDeath >= 45) {
         var shed = homeYard || '园棚';
         s3AmazonLines = {
           2: '你把木薯插条当小马骑，' + kin + '笑着夺回去说留给垄上。',
-          3: '你跟着' + kin + '辨认能插的木薯茎节，汁液粘住你的指缝。',
+          3: '你把太细的茎折断扔掉，' + kin + '说这种活不成。',
           4: '你在新烧过的园地上踩灰坑，' + kin + '喊你躲开未灭的炭。',
           5: '你用棕榈叶扫开蚁路，' + kin + '说蚁会咬断嫩芽。',
+          /* 斜插节眼只此一次 */
           10: '你跟着' + kin + '把插条斜插入湿土，节眼朝上。',
-          11: '你把歪了的插条扶正，' + kin + '在垄头点数坑位。',
+          11: '你把歪了的插条扶正，' + kin + '用脚趾在泥上划一道记号。',
           12: '你用蚌壳刮去木薯皮上的泥，' + kin + '递来河水冲。',
           13: '你把削下的皮丢进远离饮用处的河汊，' + kin + '点头。',
-          17: '你把垄间杂草拔净，' + kin + '把草铺进畦沟保湿。',
+          17: '你把空心的插条挑出丢掉，' + kin + '把实心的码进荫里。',
           19: '你在河滩洗净装木薯的藤筐，' + kin + '在岸上拧干布。',
+          21: '你把掘棍的刃口在粗沙上蹭利，' + kin + '在旁削新插条。',
           22: '你把长好的木薯茎再截成插条，' + kin + '在荫处码齐。',
-          26: '河水涨过篱根，你跟' + kin + '把种茎挪上土台。',
+          /* 全世只这一场涨水 */
+          26: '黑水漫过园脚的独木舟系桩，你跟' + kin + '把低处插条拔起捆好。',
           30: '你把木薯块茎挖出，' + kin + '用藤条捆成一挑。',
           34: '你跟' + kin + '把苦汁木薯切片，铺在竹架上晾。',
-          37: '你把破裂的晾架绑紧，' + kin + '试着摇了摇说稳了。',
-          41: '你清点' + shed + '里的种茎捆，' + kin + '在柱上刻痕记数。',
-          44: '你跟' + kin + '轮流看夜园，火把插在篱边。',
+          37: '你用新藤把晾架的断处接上，' + kin + '帮你勒紧结。',
+          41: '你把种茎捆翻面通风，' + kin + '把发霉的抽出去。',
+          44: '园里有响动，你跟' + kin + '赤脚摸出去听，原来是谁家的狗。',
           47: '你把虫蛀的插条挑出扔掉，' + kin + '送来半勺烤肉。',
-          /* a50：承接汛前挪园抉择 */
-          50: '你在土台上清点挪上来的插条，' + kin + '把空藤筐扣在篱桩上。',
-          53: '旱季你跟' + kin + '去河汊取水浇垄，泥浆糊到膝。',
-          58: '你把' + shed + '顶漏雨的棕榈叶换新，' + kin + '递上绑绳。',
-          61: '你把最后一捆种茎扛进' + shed + '，' + kin + '在门内接住捆绳。'
+          /* a50：承接苦汁压榨抉择 */
+          50: '你把压榨板洗干净靠上棚柱，' + kin + '把新切的片递上架。',
+          53: '你把晒干的薯片收回藤筐，' + kin + '盖上阔叶防露。',
+          58: '你把吊床绳重新绞紧，' + kin + '躺上去试了试松紧。',
+          61: '你坐在' + shed + '下把钝了的掘棍磨尖，' + kin + '递来粗沙。'
         };
         function densify3(plan, ages, stage) {
           var d3;
@@ -1566,7 +1576,7 @@
         }
         densify3(early, [2, 3, 4, 5, 10, 11, 12, 13], 'child');
         densify3(early, [17], 'adult');
-        densify3(late, [19, 22, 26, 30, 34, 37, 41, 44, 47, 50, 53, 58, 61], 'adult');
+        densify3(late, [19, 21, 22, 26, 30, 34, 37, 41, 44, 47, 50, 53, 58, 61], 'adult');
         early.sort(function (a, b) { return a.age - b.age; });
         late.sort(function (a, b) { return a.age - b.age; });
         life._s3AmazonLines = s3AmazonLines;
@@ -1698,22 +1708,22 @@
             return fest3;
           }
           if (beat.stage === 'family') {
-            var fam3 = kin + '在园棚门口递给你藤筐，你接着去拣种茎。';
+            var fam3 = kin + '把空藤筐扔给你，喊你去拣截好的茎。';
             if (state.usedContentTexts) state.usedContentTexts[fam3] = true;
             if (ctxBase.runUsedText) ctxBase.runUsedText[fam3] = true;
             return fam3;
           }
           if (beat.stage === 'old') {
             var old3 = !continuityUsed.old3
-              ? '你坐在园棚檐荫里歇气，' + kin + '把空筐搁到你脚边。'
-              : '你把旧棕榈叶披在膝上，' + kin + '在园门口数过往的种茎捆。';
+              ? '你靠着烧过的树墩，看' + kin + '教孩子怎样斜插一节茎。'
+              : '你把钝掘棍递给孩子练磨，自己坐在灰地上听' + kin + '说话。';
             continuityUsed.old3 = true;
             if (state.usedContentTexts) state.usedContentTexts[old3] = true;
             if (ctxBase.runUsedText) ctxBase.runUsedText[old3] = true;
             return old3;
           }
           if (beat.stage === 'illness') {
-            var ill3 = kin + '用河水浸布，裹上你被蚁咬肿的腕。';
+            var ill3 = kin + '把苦叶塞进你牙痛的颊侧，让你含着别吞。';
             if (state.usedContentTexts) state.usedContentTexts[ill3] = true;
             if (ctxBase.runUsedText) ctxBase.runUsedText[ill3] = true;
             return ill3;
@@ -1779,10 +1789,10 @@
           if (ctxBase.runUsedText) ctxBase.runUsedText[wash55] = true;
           return wash55;
         }
-        /* 种子 3：青年拍钉木薯插条（赶在中抉择前） */
+        /* 种子 3：青年拍——荫下晾切口，不复种斜插节眼 */
         if (state.seed === 3 && region.id === 'amazon_basin' && livelihood === 'garden' &&
             beat.stage === 'adult' && beat.age >= 14 && beat.age <= 16 && kin) {
-          var cut3 = '你把木薯插条斜插入湿土，节眼朝上，' + kin + '在垄头看着。';
+          var cut3 = '你把截好的插条立在荫棚下，切口朝上晾半日，' + kin + '说别晒裂。';
           if (state.usedContentTexts) state.usedContentTexts[cut3] = true;
           if (ctxBase.runUsedText) ctxBase.runUsedText[cut3] = true;
           return cut3;
@@ -1926,8 +1936,8 @@
         }
         if (state.seed === 3 && region.id === 'amazon_basin' && kin) {
           filled = !continuityUsed.warm3
-            ? '你把烤热的木薯掰开，香的一边给' + kin + '。'
-            : '你把河水递到' + kin + '唇边。';
+            ? kin + '从园里回来，你替他拍掉背上的灰。'
+            : '你把' + kin + '被烟熏黑的指缝擦净，两人一起笑。';
           continuityUsed.warm3 = true;
         }
         if (state.usedContentTexts && filled) state.usedContentTexts[filled] = true;
@@ -1954,7 +1964,7 @@
           if (state.usedContentTexts) state.usedContentTexts[world7b] = true;
           lines.push({ kind: 'world', age: besideAge, text: world7b });
         } else if (state.seed === 3 && region.id === 'amazon_basin') {
-          var world3b = '河汛一夜漫过土台，园篱泡在黄水里。';
+          var world3b = '对岸有人烧新园，烟柱一整天压在河面上。';
           if (state.usedContentTexts) state.usedContentTexts[world3b] = true;
           lines.push({ kind: 'world', age: besideAge, text: world3b });
         } else if (ageAtDeath >= 10 || rng() < 0.85) {
@@ -2296,16 +2306,16 @@
         forcedLate = '你跟' + kin + '在园边把新薯叶抛进火里，求下一季不涝。';
       }
       if (!forcedLate && state.seed === 3 && life.regionId === 'amazon_basin' && beat.stage === 'family' && kin) {
-        forcedLate = kin + '在园棚门口递给你藤筐，你接着去拣种茎。';
+        forcedLate = kin + '把空藤筐扔给你，喊你去拣截好的茎。';
       }
       if (!forcedLate && state.seed === 3 && life.regionId === 'amazon_basin' && beat.stage === 'old' && kin) {
         forcedLate = life._amazonOld2
-          ? '你把旧棕榈叶披在膝上，' + kin + '在园门口数过往的种茎捆。'
-          : '你坐在园棚檐荫里歇气，' + kin + '把空筐搁到你脚边。';
+          ? '你把钝掘棍递给孩子练磨，自己坐在灰地上听' + kin + '说话。'
+          : '你靠着烧过的树墩，看' + kin + '教孩子怎样斜插一节茎。';
         life._amazonOld2 = true;
       }
       if (!forcedLate && state.seed === 3 && life.regionId === 'amazon_basin' && beat.stage === 'illness' && kin) {
-        forcedLate = kin + '用河水浸布，裹上你被蚁咬肿的腕。';
+        forcedLate = kin + '把苦叶塞进你牙痛的颊侧，让你含着别吞。';
       }
       if (forcedLate) {
         if (state.usedContentTexts) state.usedContentTexts[forcedLate] = true;
@@ -2363,7 +2373,7 @@
         warmTxt = '你把刚烤的麦饼掰开，香的一边给' + kin + '。';
       }
       if (state.seed === 3 && life.regionId === 'amazon_basin' && kin) {
-        warmTxt = '你把烤热的木薯掰开，香的一边给' + kin + '。';
+        warmTxt = kin + '从园里回来，你替他拍掉背上的灰。';
       }
       life.lines.push({ kind: 'warm', age: warmAge, text: warmTxt, id: warm.id });
     }
@@ -2382,7 +2392,7 @@
       if (state.usedContentTexts) state.usedContentTexts[world7] = true;
       life.lines.push({ kind: 'world', age: besideAge, text: world7 });
     } else if (state.seed === 3 && life.regionId === 'amazon_basin') {
-      var world3 = '河汛一夜漫过土台，园篱泡在黄水里。';
+      var world3 = '对岸有人烧新园，烟柱一整天压在河面上。';
       if (state.usedContentTexts) state.usedContentTexts[world3] = true;
       life.lines.push({ kind: 'world', age: besideAge, text: world3 });
     } else {
