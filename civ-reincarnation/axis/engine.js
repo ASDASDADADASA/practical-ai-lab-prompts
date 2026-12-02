@@ -510,6 +510,12 @@
       var grown = pool.filter(function (item) { return item.stage !== 'infant'; });
       if (grown.length) pool = grown;
     }
+    /* 中段抉择后：优先贴标签余波句；strict 时没有余波则返回 null */
+    if (ctx.preferResidue && ctx.tags && ctx.tags.length) {
+      var resOnly = pool.filter(function (item) { return item.residue; });
+      if (resOnly.length) pool = resOnly;
+      else if (ctx.preferResidue === 'strict') return null;
+    }
     var item = pick(rng, pool);
     usedIds[item.id] = true;
     if (ctx.runUsed) ctx.runUsed[item.id] = true;
@@ -560,6 +566,14 @@
       optionId: opt.id,
       tags: opt.tags || []
     });
+    life._lastChoice = {
+      optText: optText,
+      consequence: stripEndPunct(consequence),
+      tags: (opt.tags || []).slice(),
+      age: chAge
+    };
+    /* 中段抉择锁定：晚抉择不得覆盖，余波句始终对得上中段那一选 */
+    if (!life._midChoice) life._midChoice = life._lastChoice;
     if (choice.recap) {
       var cBit = cleanRecapBit(choice.recap);
       if (cBit && life.recapBits.indexOf(cBit) < 0) life.recapBits.push(cBit);
@@ -899,17 +913,60 @@
         }
       }
 
-      function emitChoiceEcho(atAge) {
-        var echo = tmpl('choiceEcho', birthYear + atAge);
-        if (echo) lines.push({ kind: 'daily', age: atAge, text: echo, echo: true });
-        /* 抉择标签会改变后续池：再补一拍贴标签日常 */
+      function emitChoiceChanged(atAge) {
         ctxBase.tags = life.tags;
-        var follow = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(ageAtDeath - 1, atAge + 1), 'adult', fill);
-        if (follow) noteItem(follow);
+        var followAge = Math.min(ageAtDeath - 1, atAge + 1);
+        if (followAge <= atAge && ageAtDeath > atAge + 1) followAge = atAge + 1;
+        var resItem = (life.tags && life.tags.length)
+          ? pickContent(
+            rng, 'daily',
+            Object.assign({}, ctxBase, { age: followAge, preferResidue: 'strict' }),
+            used, 'adult'
+          )
+          : null;
+        if (resItem && resItem.residue) {
+          var resText = fill(resItem.text, birthYear + followAge);
+          if (ctxBase.runUsedText && resText) ctxBase.runUsedText[resText] = true;
+          lines.push({
+            kind: 'adult', age: followAge, text: resText, id: resItem.id,
+            stage: 'adult', fromChoice: true, residue: true, echo: true
+          });
+          noteItem(resItem);
+        } else {
+          var echoList = TEMPLATES.choiceEcho || [];
+          var cons = (life._midChoice && life._midChoice.consequence) || '那天的结果';
+          var rawEcho = echoList.length ? pick(rng, echoList) : '';
+          rawEcho = String(rawEcho || '').replace(/\{抉择余波\}/g, cons);
+          var changed = rawEcho ? fill(rawEcho, birthYear + followAge) : '';
+          if (changed) {
+            if (ctxBase.runUsedText) ctxBase.runUsedText[changed] = true;
+            lines.push({
+              kind: 'daily', age: followAge, text: changed,
+              echo: true, fromChoice: true
+            });
+          }
+        }
+        /* 再补一拍：有标签时优先余波 */
+        if (life.tags && life.tags.length) {
+          var extra = pushContentLine(
+            lines, rng, 'daily',
+            Object.assign({}, ctxBase, { preferResidue: true }),
+            used, region, birthYear,
+            Math.min(ageAtDeath - 1, followAge + 1), 'adult', fill
+          );
+          if (extra) {
+            noteItem(extra);
+            var last = lines[lines.length - 1];
+            if (last && extra.residue) {
+              last.fromChoice = true;
+              last.echo = true;
+            }
+          }
+        }
       }
 
       function finishLate(fromChoiceAge) {
-        if (fromChoiceAge != null) emitChoiceEcho(fromChoiceAge);
+        if (fromChoiceAge != null) emitChoiceChanged(fromChoiceAge);
         emitConnected(late);
         emitWarmWorld();
         offerLateChoiceOrDie(life, state, rng, region, birthYear, fill, deferChoice, used, ctxBase);
@@ -1026,12 +1083,35 @@
       return text;
     }
 
-    var echo = tmpl('choiceEcho', birthYear + fromAge);
-    if (echo) life.lines.push({ kind: 'daily', age: fromAge, text: echo, echo: true });
-    var follow = pushContentLine(life.lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(ageAtDeath - 1, fromAge + 1), 'adult', fill);
-    if (follow && follow.recap) {
-      var bit = cleanRecapBit(follow.recap);
-      if (bit && life.recapBits.indexOf(bit) < 0) life.recapBits.push(bit);
+    var followAge = Math.min(ageAtDeath - 1, fromAge + 1);
+    var resItem = (life.tags && life.tags.length)
+      ? pickContent(
+        rng, 'daily',
+        Object.assign({}, ctxBase, { age: followAge, preferResidue: 'strict' }),
+        used, 'adult'
+      )
+      : null;
+    if (resItem && resItem.residue) {
+      var resText = fill(resItem.text, birthYear + followAge);
+      if (ctxBase.runUsedText && resText) ctxBase.runUsedText[resText] = true;
+      life.lines.push({
+        kind: 'adult', age: followAge, text: resText, id: resItem.id,
+        stage: 'adult', fromChoice: true, residue: true, echo: true
+      });
+      if (resItem.recap) {
+        var rBit = cleanRecapBit(resItem.recap);
+        if (rBit && life.recapBits.indexOf(rBit) < 0) life.recapBits.push(rBit);
+      }
+    } else {
+      var echoList = TEMPLATES.choiceEcho || [];
+      var cons = (life._midChoice && life._midChoice.consequence) || '那天的结果';
+      var rawEcho = echoList.length ? pick(rng, echoList) : '';
+      rawEcho = String(rawEcho || '').replace(/\{抉择余波\}/g, cons);
+      var echo = rawEcho ? fill(rawEcho, birthYear + followAge) : '';
+      if (echo) {
+        if (ctxBase.runUsedText) ctxBase.runUsedText[echo] = true;
+        life.lines.push({ kind: 'daily', age: followAge, text: echo, echo: true, fromChoice: true });
+      }
     }
 
     var late = life._latePlan || [];
@@ -1043,13 +1123,26 @@
         var link = tmpl('sceneContinue', birthYear + beat.age);
         if (link) life.lines.push({ kind: 'daily', age: beat.age, text: link, link: true, stage: beat.stage });
       }
-      var item = pushContentLine(life.lines, rng, 'daily', ctxBase, used, region, birthYear, beat.age, beat.stage, fill);
+      /* 晚拍前几拍仍优先抉择余波，让后半生被改写 */
+      var prefer = li < 2 ? { preferResidue: true } : {};
+      var item = pushContentLine(
+        life.lines, rng, 'daily',
+        Object.assign({}, ctxBase, prefer),
+        used, region, birthYear, beat.age, beat.stage, fill
+      );
       if (item) {
         if (item.recap) {
           var b2 = cleanRecapBit(item.recap);
           if (b2 && life.recapBits.indexOf(b2) < 0) life.recapBits.push(b2);
         }
         if (item.source && life.sources.indexOf(item.source) < 0) life.sources.push(item.source);
+        if (item.residue) {
+          var lastLn = life.lines[life.lines.length - 1];
+          if (lastLn) {
+            lastLn.fromChoice = true;
+            lastLn.echo = true;
+          }
+        }
         prev = true;
       }
     }

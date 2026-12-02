@@ -24,6 +24,7 @@ var handCells = require('./seeds_handcraft_cells.js');
 var zoneBanks = require('./seeds_zone_banks.js');
 var childhoodEra = require('./seeds_childhood_era.js');
 var choicesNovel = require('./seeds_choices_novel.js');
+var choiceResidue = require('./seeds_choice_residue.js');
 var expand = require('./expand_phrases.js');
 /* mega 降为可选尾随；默认不用，改走手写细胞 */
 
@@ -541,6 +542,19 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   if (era >= 18) {
     daily = daily.filter(function (d) { return !BONE_RE.test(d.text || ''); });
   }
+
+  /* 抉择余波：带 tagsAny，只在中段抉择写入标签后才进池 */
+  (choiceResidue.residue || []).forEach(function (item, ri) {
+    daily.push({
+      id: sid + '_res_' + String(ri + 1).padStart(3, '0'),
+      text: item.text,
+      credibility: item.credibility || 'fiction',
+      stage: item.stage || 'adult',
+      when: Object.assign({}, item.when || {}),
+      recap: item.recap || undefined,
+      residue: true
+    });
+  });
 
   /* 暖意 */
   var warmPool = era < 12

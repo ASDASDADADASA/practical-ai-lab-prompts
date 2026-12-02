@@ -1765,19 +1765,19 @@ module.exports={choices:[
         "id": "a",
         "text": "你献出，换村里帮工两周",
         "consequence": "地没荒，心里空",
-        "tags": []
+        "tags": ["sacrifice_help"]
       },
       {
         "id": "b",
         "text": "你献出病弱的那头，说明实情",
         "consequence": "有人不满，祭司点头接受",
-        "tags": []
+        "tags": ["sacrifice_weak"]
       },
       {
         "id": "c",
         "text": "你凑钱买邻家的次等牲口献",
         "consequence": "钱紧一季，主干牲口还在",
-        "tags": []
+        "tags": ["sacrifice_buy"]
       }
     ],
     "recap": "祭日需要一头牲口",
@@ -2259,19 +2259,19 @@ module.exports={choices:[
         "id": "a",
         "text": "你拒绝站队，主张赔偿和解",
         "consequence": "两边都骂你，仇杀仍停了",
-        "tags": []
+        "tags": ["feud_peace"]
       },
       {
         "id": "b",
         "text": "你站血亲一边，接受后果",
         "consequence": "夜里有了守护，也有了敌人",
-        "tags": []
+        "tags": ["feud_kin"]
       },
       {
         "id": "c",
         "text": "你带走能走的人避到远地",
         "consequence": "避开血，失去家园",
-        "tags": []
+        "tags": ["feud_flee"]
       }
     ],
     "recap": "仇杀站队",
@@ -3002,19 +3002,19 @@ module.exports={choices:[
         "id": "a",
         "text": "你支持通婚换停战",
         "consequence": "停战了，家里多了外族成员",
-        "tags": []
+        "tags": ["marry_peace"]
       },
       {
         "id": "b",
         "text": "你反对，宁愿继续紧张对峙",
         "consequence": "对峙继续，年轻人失望",
-        "tags": []
+        "tags": ["marry_refuse"]
       },
       {
         "id": "c",
         "text": "你提出人质互换代替通婚",
         "consequence": "方案被接受，婚姻压力解除",
-        "tags": []
+        "tags": ["marry_hostage"]
       }
     ],
     "recap": "通婚停战",

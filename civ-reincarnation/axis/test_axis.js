@@ -553,7 +553,7 @@ for (var seedA = 1; seedA <= 30; seedA++) {
     var ch = life.lines.filter(function (ln) { return ln.kind === 'choice'; });
     if (ch.length) {
       choiceGrown++;
-      if (!life.lines.some(function (ln) { return ln.echo; }) && life.ageAtDeath >= 30) echoMissing++;
+      if (!life.lines.some(function (ln) { return ln.echo || ln.fromChoice || ln.residue; }) && life.ageAtDeath >= 30) echoMissing++;
     }
     life.lines.forEach(function (ln) {
       if (ln.kind === 'world' || ln.kind === 'people') {
