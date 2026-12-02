@@ -2879,7 +2879,8 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs, u
           var tail = choiceSenseTails[(idx * 97 + choices.length * 13 + oi * 7 + (th >>> 0) + k) % choiceSenseTails.length];
           /* 禁瓦沟／檐滴类尾巴：与抉择无因果，也易串进无瓦屋檐的人生 */
           /* 毯边焦：只留给船上闷火本句，不作无因果现场尾巴 */
-          if (/瓦沟|檐水|屋脊|窗纸被风|竹笠边沿滴|邻院碓声|灶灰上留着小脚印|柴灰里还留着余温|竹席毛边|远处水车|碓窝里还有湿米|远处钟声|窗缝灌进冷风|膝上的土拍掉|毯边焦/.test(tail)) { k++; continue; }
+          /* 远处狗叫：与闷火无因果，焦味余波已够，不作无因果现场尾巴 */
+          if (/瓦沟|檐水|屋脊|窗纸被风|竹笠边沿滴|邻院碓声|灶灰上留着小脚印|柴灰里还留着余温|竹席毛边|远处水车|碓窝里还有湿米|远处钟声|窗缝灌进冷风|膝上的土拍掉|毯边焦|远处狗叫/.test(tail)) { k++; continue; }
           flavored = cons + tail;
           if (!usedChoiceTexts['LINE|' + o.text + '|' + flavored] && !usedChoiceTexts['TAIL|' + tail]) break;
           k++;

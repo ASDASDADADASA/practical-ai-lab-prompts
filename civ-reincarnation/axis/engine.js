@@ -102,15 +102,9 @@
     var vars = item.variants;
     if (vars && vars.length > 1) {
       var start = seedSceneLane(seed) % vars.length;
+      /* 十开局种子：锁定车道正文，避免前几世 usedTexts 把大西洋童年挤进竹管蚂蚁洞 */
+      if (Object.prototype.hasOwnProperty.call(TEN_SEED_LANE, seed)) return vars[start];
       var i;
-      /* 十开局：优先本车道；若本句已用过则顺延，避免同世贴两次同一动作 */
-      if (Object.prototype.hasOwnProperty.call(TEN_SEED_LANE, seed)) {
-        for (i = 0; i < vars.length; i++) {
-          var laneCand = vars[(start + i) % vars.length];
-          if (!usedTexts || !usedTexts[laneCand]) return laneCand;
-        }
-        return vars[start];
-      }
       for (i = 0; i < vars.length; i++) {
         var cand = vars[(start + i) % vars.length];
         if (!usedTexts || !usedTexts[cand]) return cand;
@@ -468,8 +462,8 @@
     if ((/羊羔|羊奶|刚挤的奶|跟着羊群|牛棚角落|给牛犊|捡回掉下的绒毛/.test(t)) && liv !== 'herd') return false;
     /* 亚马孙园圃：禁草帽蛐蛐、黄瓜、挤奶、老花镜 */
     if (ctx.regionId === 'amazon_basin' && /草帽|蛐蛐|黄瓜|刚挤的奶|秸秆|老花镜|羊群|豆荚/.test(t)) return false;
-    /* 新几内亚高地：禁椰子／草帽／芦席／芦苇／鞋底／裤脚／厅堂／苦瓜；挡风只用阔叶或树皮 */
-    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓|芦席|芦苇|鞋底|裤脚|厅堂|象征性|苦瓜|扁豆/.test(t)) return false;
+    /* 新几内亚高地：禁椰子／草帽／芦席／芦苇／鞋底／裤脚／厅堂／苦瓜／金属钥匙；挡风只用阔叶或树皮 */
+    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓|芦席|芦苇|鞋底|裤脚|厅堂|象征性|苦瓜|扁豆|钥匙/.test(t)) return false;
     if (ctx.regionId === 'new_guinea' && /挡风/.test(t) && !/阔叶|树皮/.test(t)) return false;
     /* 亚马孙园圃：禁盖种踏土赶鸟（木薯用插条／块茎）；禁谷子晒席 */
     if (ctx.regionId === 'amazon_basin' && /踏实盖种|不让鸟轻易刨开|谷子|苦瓜|空心菜/.test(t)) return false;
@@ -792,6 +786,28 @@
         if (/帽檐/.test(filled) && /麻布/.test(filled)) filled = filled.split('帽檐').join('布角');
         if (/晒开谷子/.test(filled)) filled = filled.split('晒开谷子').join('晒开大麦');
         if (/谷子/.test(filled)) filled = filled.split('谷子').join('大麦');
+      }
+      /* 尼罗：谷子／撒米是粟与稻，改大麦／二粒麦 */
+      if (ctx.regionId === 'nile_valley') {
+        if (/撒米/.test(filled)) filled = filled.split('撒米').join('二粒麦');
+        if (/晒开谷子/.test(filled)) filled = filled.split('晒开谷子').join('晒开大麦');
+        if (/掀起谷子/.test(filled)) filled = filled.split('掀起谷子').join('掀起大麦');
+        if (/谷子/.test(filled)) filled = filled.split('谷子').join('大麦');
+      }
+      /* 大西洋早期：无竹管蚂蚁洞；无水磨，用手磨 */
+      if (ctx.regionId === 'europe_atlantic') {
+        if (/竹管对准蚂蚁洞/.test(filled)) filled = '你把空螺壳放在耳边听风声。';
+        if (/水磨|闸板调节/.test(filled)) filled = '你双手推转手磨，麸皮在浅槽里堆起。';
+      }
+      /* 亚马孙：饭粒是熟米饭，改木薯渣／果渣 */
+      if (ctx.regionId === 'amazon_basin') {
+        if (/嘴角的饭粒/.test(filled)) filled = filled.split('嘴角的饭粒').join('嘴角的木薯渣');
+        else if (/饭粒/.test(filled)) filled = filled.split('饭粒').join('果渣');
+      }
+      /* 长江婚礼：花环改发簪或共碗 */
+      if (ctx.regionId === 'yangtze') {
+        if (/婚礼的花环/.test(filled)) filled = '你把婚礼的发簪在清晨重新别好。';
+        else if (/花环/.test(filled)) filled = filled.split('花环').join('共碗');
       }
       if (ctx.regionId === 'new_guinea' && /芋架/.test(filled)) {
         filled = '你把芋圃的土垄培高一截，垄背齐过膝头。';
@@ -1139,10 +1155,10 @@
       /* 强连戏只给近世欧洲牧世，避免十开局共用同一棚院句抬高整句重复率 */
       var strongContinuity = livelihood === 'herd' && birthYear >= 1850 &&
         (region.id === 'europe_central' || region.id === 'europe_atlantic' || region.id === 'british_isles');
-      /* 仅种子 42／17：园圃与渠田各回访阿妈一次童年、一次 15 岁后（不扰动其他种子 rng） */
+      /* 仅种子 42／17：园圃／渠田／羊圈各回访阿妈一次童年、一次 15 岁后（不扰动其他种子 rng） */
       var tenKinVisit = kin && !strongContinuity &&
         ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
-         (state.seed === 17 && region.id === 'mesopotamia' && livelihood === 'farm'));
+         (state.seed === 17 && region.id === 'mesopotamia' && (livelihood === 'farm' || livelihood === 'herd')));
       var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false };
       function continuityOverride(beat) {
         /* 种子 777：至多一句竹席稻谷；写入 used，避免同车道再贴同一句 */
@@ -1215,12 +1231,18 @@
             if (region.id === 'new_guinea') {
               return '你跟着' + kin + '去园边拔草，泥点子溅上她的草裙边。';
             }
+            if (livelihood === 'herd') {
+              return '你跟着' + kin + '去羊圈数归栏的羊，羊毛擦过你的手背。';
+            }
             return '你跟着' + kin + '去渠边看水闸，渠泥沾上你的脚踝。';
           }
           if (beat.stage === 'adult' && beat.age > 15 && beat.age <= 24 && !continuityUsed.kinAdult) {
             continuityUsed.kinAdult = true;
             if (region.id === 'new_guinea') {
               return kin + '在芋垄尽头喊你去接筐，你小跑过去接住。';
+            }
+            if (livelihood === 'herd') {
+              return kin + '在羊圈门口递给你一把盐块，你掰开分给近处的羊。';
             }
             return kin + '在渠埂上递给你一把骨铲，你接着去清淤。';
           }
