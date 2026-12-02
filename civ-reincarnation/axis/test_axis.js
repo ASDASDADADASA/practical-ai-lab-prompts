@@ -267,6 +267,36 @@ else ok('world global filler 可接受');
 if (gPeopleRate > 0.12) fail('people global filler 过高 ' + (100 * gPeopleRate).toFixed(1) + '%');
 else ok('people global filler 可接受');
 
+/* 童年／早期时代语气：定居不该迁营埋火种；非东亚童年不该竹马 */
+var WILD_ON_SETTLED = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|燧石|兽腱|赤铁矿|弓弦|猎队|兽皮披|迁营前/;
+var EAST_CHILD_TOY = /竹马|私塾|春联|福字|科举/;
+var NON_EAST_Z = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1, europe: 1 };
+var SETTLED_LIV = { farm: 1, garden: 1 };
+var toneBad = 0;
+for (var seedT = 1; seedT <= 40; seedT++) {
+  var stT = Eng.createState({ seed: seedT });
+  Eng.runToModern(stT, 500);
+  stT.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var zones = life.zones || [];
+    var nonEast = zones.length && zones.every(function (z) { return NON_EAST_Z[z]; });
+    life.lines.forEach(function (ln) {
+      if (!ln.text) return;
+      if (SETTLED_LIV[life.livelihood] && (ln.kind === 'adult' || ln.stage === 'adult') && WILD_ON_SETTLED.test(ln.text)) {
+        toneBad++;
+        fail('定居早期野味串味 @' + life.regionLabel + ' seed=' + seedT + ' 「' + ln.text.slice(0, 24) + '」');
+      }
+      if (nonEast && (ln.kind === 'child' || ln.kind === 'childhood' || ln.stage === 'child') && EAST_CHILD_TOY.test(ln.text)) {
+        toneBad++;
+        fail('非东亚童年串味 @' + life.regionLabel + ' seed=' + seedT + ' 「' + ln.text.slice(0, 24) + '」');
+      }
+    });
+  });
+}
+info('童年／早期语气坏点 ' + toneBad);
+if (toneBad) fail('童年／早期语气仍薄');
+else ok('童年／早期语气无明显串味');
+
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);
 var out = path.join(__dirname, 'test_axis.txt');

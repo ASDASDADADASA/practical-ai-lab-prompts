@@ -16,6 +16,7 @@ var hand = require('./seeds_handcrafted.js');
 var handX = require('./seeds_handcraft_extra.js');
 var handCells = require('./seeds_handcraft_cells.js');
 var zoneBanks = require('./seeds_zone_banks.js');
+var childhoodEra = require('./seeds_childhood_era.js');
 var expand = require('./expand_phrases.js');
 /* mega 降为可选尾随；默认不用，改走手写细胞 */
 
@@ -24,7 +25,7 @@ var FARM_LIV = ['farm', 'garden'];
 var LEAK_RE = /田埂|麦收|织布|守铺|油灯|工牌|车间|上工|教室|饭盒|西红柿|番茄/;
 var AWKWARD_RE = /汤掖好|被角又热|被角倒掉|被角移远|被角重新灌满|汤倒掉|汤移远|汤重新灌满|宽估并置|无名的手艺|放回原处。$/;
 var FESTIVAL_LEAK_RE = /重阳|端午|春节|元宵|寿面|龙灯|月饼|粽子|清明扫墓|福字|春联|对联|年夜饭|腊八/;
-var CHILD_LEAK_RE = /铁件|铁砧|风箱|车床|工牌|车间|电报|收音机|煤油|马掌|竹筹|火漆|算盘|文书/;
+var CHILD_LEAK_RE = /铁件|铁砧|风箱|车床|工牌|车间|电报|收音机|煤油|马掌|竹筹|火漆|算盘|文书|竹马|私塾|春联|福字|科举|衙门|账簿/;
 /* 暖意全局池：去掉旧大陆市井器物，避免极地/非洲/美洲暖句串算盘竹筹 */
 var WARM_LEAK_RE = /算盘|竹筹|火漆|福字|春联|科举|诏书|驰道|衙门|油灯|煤油灯|工牌|车间|账簿|盐引|漕船|驿站/;
 /* 农耕通用池去掉旧大陆市井器物；这些只留在 zone-gated 的 classic */
@@ -367,13 +368,23 @@ function buildPools() {
     warmWild: expand.unique(scrub(forage.warm_wild).concat(extraWarm)).filter(function (t) { return !WARM_LEAK_RE.test(t); }),
     warmSettled: expand.unique(scrub(farm.warm_settled).concat(extraWarm)).filter(function (t) { return !WARM_LEAK_RE.test(t); }),
     infant: expand.unique(scrub(forage.infant).concat(extraInfant)),
-    child: expand.unique(scrub(hand.child).concat(scrub(handX.child), scrub(hand.youth), scrub(forage.child), scrub(stages.child), scrub(stages.youth))).filter(function (t) { return !CHILD_LEAK_RE.test(t); }),
+    child: expand.unique(
+      scrub(childhoodEra.child)
+        .concat(scrub(hand.child))
+        .concat(scrub(handX.child))
+        .concat(scrub(forage.child))
+        .concat(scrub(stages.child))
+    ).filter(function (t) { return !CHILD_LEAK_RE.test(t); }),
+    youthWild: expand.unique(scrub(hand.youth).concat(scrub(stages.youth))).filter(function (t) { return !CHILD_LEAK_RE.test(t); }),
+    youthSettled: expand.unique(scrub(childhoodEra.youthSettled || [])).filter(function (t) { return !CHILD_LEAK_RE.test(t); }),
     old: expand.unique(scrub(hand.old).concat(scrub(handX.old), scrub(forage.old), scrub(stages.old), by.care.slice(40, 100))),
     illness: expand.unique(scrub(hand.illness).concat(scrub(handX.illness), scrub(forage.illness), scrub(stages.illness), by.care.slice(120, 180))),
     festival: expand.unique(scrub(hand.festival).concat(scrub(handX.festival), scrub(forage.festival), scrub(stages.festival), by.care.slice(200, 260))).filter(function (t) { return !FESTIVAL_LEAK_RE.test(t); }),
     family: expand.unique(scrub(hand.family).concat(scrub(handX.family), scrub(farm.family), scrub(stages.family), by.care.slice(280, 340))),
     deathMoment: expand.unique(scrub(eraFlavor.shortLife || [])),
-    eraEarly: expand.unique(scrub(eraFlavor.early || [])),
+    /* 早期野味只给渔猎牧岛；定居早期另库，避免农场迁营埋火种 */
+    eraEarlyWild: expand.unique(scrub(childhoodEra.earlyWild).concat(scrub(eraFlavor.early || []), scrub(childhoodEra.earlyFish), scrub(childhoodEra.earlyHerd))),
+    eraEarlySettled: expand.unique(scrub(childhoodEra.earlySettled || [])),
     eraMiddle: expand.unique(scrub(eraFlavor.middle || [])),
     eraLate: expand.unique(scrub(eraFlavor.late || [])),
     arctic: expand.unique(scrub(handX.arctic || [])),
@@ -448,11 +459,13 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   pushDaily(takeUnique(shuffle(pools.steppe, idx + 92), 18, usedGlobal), 'adult', ['herd', 'forage'], 8, 90, ['steppe']);
   pushDaily(takeUnique(shuffle(pools.andes, idx + 93), 18, usedGlobal), 'adult', ['garden', 'herd', 'forage'], 8, 90, ['americas']);
   pushDaily(takeUnique(shuffle(pools.pacific, idx + 94), 18, usedGlobal), 'adult', ['island', 'fish', 'garden'], 8, 90, ['pacific', 'oceania']);
-  pushDaily(takeUnique(shuffle(pools.africa, idx + 95), 18, usedGlobal), 'adult', ['forage', 'herd', 'garden', 'fish'], 8, 90, ['africa']);
+  pushDaily(takeUnique(shuffle(pools.africa, idx + 95), 18, usedGlobal), 'adult', ['forage', 'herd', 'fish'], 8, 90, ['africa']);
 
-  /* 人生阶段专库 */
+  /* 人生阶段专库：童年加厚，少年与幼年分开 */
   pushDaily(takeUnique(shuffle(pools.infant, idx + 3), 20, usedGlobal), 'infant', null, 0, 5);
-  pushDaily(takeUnique(shuffle(pools.child, idx + 4), 35, usedGlobal), 'child', null, 5, 18);
+  pushDaily(takeUnique(shuffle(pools.child, idx + 4), 55, usedGlobal), 'child', null, 5, 14);
+  pushDaily(takeUnique(shuffle(pools.youthWild, idx + 14), 18, usedGlobal), 'adult', ['forage', 'fish', 'herd', 'island'], 12, 22);
+  pushDaily(takeUnique(shuffle(pools.youthSettled, idx + 15), 18, usedGlobal), 'adult', ['farm', 'garden'], 12, 22);
   /* 家庭不限农耕：渔猎采集也有照看幼小与分食 */
   pushDaily(takeUnique(shuffle(pools.family, idx + 5), 28, usedGlobal), 'family', null, 16, 70);
   pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 18, usedGlobal), 'festival', null, 8, 90);
@@ -461,9 +474,9 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 3);
 
   /* 时代感专库 */
-  /* 时代味种子：早期可跟多方生计；中后段偏文书/市井的只给 farm，避免岛礁安第斯串竹筹火漆 */
   if (era < 9) {
-    pushDaily(takeUnique(shuffle(pools.eraEarly, idx + 17), 24, usedGlobal), 'adult', ['forage', 'fish', 'herd', 'island', 'farm'], 8, 90);
+    pushDaily(takeUnique(shuffle(pools.eraEarlyWild, idx + 17), 28, usedGlobal), 'adult', ['forage', 'fish', 'herd', 'island'], 8, 90);
+    pushDaily(takeUnique(shuffle(pools.eraEarlySettled, idx + 18), 28, usedGlobal), 'adult', ['farm', 'garden'], 8, 90);
   } else if (era < 18) {
     /* 竹筹/火漆/算盘等中古市井味只给东亚农耕圈 */
     pushDaily(takeUnique(shuffle(pools.eraMiddle, idx + 17), 24, usedGlobal), 'adult', ['farm'], 10, 90, ['east_asia']);
