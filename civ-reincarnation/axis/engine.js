@@ -339,6 +339,14 @@
     var sid = ctx.segmentId || '';
     var era = parseInt(String(sid).replace(/^s/, ''), 10);
     if (!era) return true;
+    /* s23 覆盖 1900–1945：大战器物不得串进段首年 */
+    if (ctx.year != null) {
+      var blob = item.text;
+      if (item.variants && item.variants.length) blob += '\n' + item.variants.join('\n');
+      if (/防空警报/.test(blob) && ctx.year < 1937) return false;
+      if (/配给票|防空壕|防空洞|空袭|前线来信/.test(blob) && ctx.year < 1914) return false;
+      if (/配给票/.test(blob) && ctx.year < 1916) return false;
+    }
     if (era >= 18 && PRIMITIVE_MARK.test(item.text)) return false;
     if (era >= 22 && /撬下薄石片|薄石片|石片削尖/.test(item.text)) return false;
     if (era <= 10 && LATE_MARK.test(item.text)) return false;
@@ -468,6 +476,9 @@
 
   function pickContent(rng, kind, ctx, usedIds, preferStage) {
     var infantCap = RULES.infantMaxAge || 3;
+    if (ctx && ctx.year == null && ctx.birthYear != null && ctx.age != null) {
+      ctx = Object.assign({}, ctx, { year: ctx.birthYear + ctx.age });
+    }
     function idFree(item) {
       if (usedIds[item.id]) return false;
       if (ctx.runUsed && ctx.runUsed[item.id]) return false;
@@ -759,6 +770,7 @@
       hasWriting: writing,
       tags: tags,
       seed: state.seed,
+      birthYear: birthYear,
       runUsed: state.usedContentIds,
       runUsedText: state.usedContentTexts
     };
@@ -1114,6 +1126,7 @@
       tags: life.tags || [],
       runUsed: state.usedContentIds,
       seed: state.seed,
+      birthYear: life.birthYear,
       runUsedText: state.usedContentTexts
     };
     ctxBase.tags = life.tags || [];
