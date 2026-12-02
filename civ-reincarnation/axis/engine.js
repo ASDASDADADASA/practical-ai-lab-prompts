@@ -198,14 +198,49 @@
     return bag[kind] || [];
   }
 
-  function pickContent(rng, kind, ctx, usedIds) {
+  function pickContent(rng, kind, ctx, usedIds, preferStage) {
     var pool = contentPool(ctx.segmentId, kind).filter(function (item) {
       if (usedIds[item.id]) return false;
+      if (ctx.runUsed && ctx.runUsed[item.id]) return false;
       return whenOk(item.when, ctx);
     });
+    if (!pool.length) {
+      /* 本局已用尽时，退回段内未用（仍避本世重复） */
+      pool = contentPool(ctx.segmentId, kind).filter(function (item) {
+        if (usedIds[item.id]) return false;
+        return whenOk(item.when, ctx);
+      });
+    }
     if (!pool.length) return null;
+    if (preferStage) {
+      var staged = pool.filter(function (item) { return item.stage === preferStage; });
+      if (staged.length) pool = staged;
+    }
     var item = pick(rng, pool);
     usedIds[item.id] = true;
+    if (ctx.runUsed) ctx.runUsed[item.id] = true;
+    return item;
+  }
+
+  function pushContentLine(lines, rng, kind, ctx, used, region, birthYear, age, preferStage, fillFn) {
+    var item = pickContent(rng, kind, Object.assign({}, ctx, { age: age }), used, preferStage);
+    if (!item) return null;
+    var stage = item.stage || preferStage || null;
+    var displayKind = kind;
+    if (kind === 'daily') {
+      displayKind = stage || 'daily';
+    }
+    var entry = {
+      kind: displayKind,
+      age: age,
+      text: fillFn(item.text, birthYear + (age || 0)),
+      id: item.id,
+      credibility: item.credibility,
+      source: item.source,
+      approx: item.approx
+    };
+    if (stage) entry.stage = stage;
+    lines.push(entry);
     return item;
   }
 
@@ -238,7 +273,8 @@
       regionId: region.id,
       livelihoods: livelihood ? [livelihood] : region.livelihoods,
       hasWriting: writing,
-      tags: tags
+      tags: tags,
+      runUsed: state.usedContentIds
     };
 
     function fill(text, year) {
@@ -248,6 +284,11 @@
       var list = TEMPLATES[key];
       if (!list || !list.length) return '';
       return fill(pick(rng, list), year);
+    }
+    function noteItem(item) {
+      if (!item) return;
+      if (item.recap) recapBits.push(item.recap);
+      if (item.source) sources.push(item.source);
     }
 
     /* 出生 */
@@ -260,12 +301,9 @@
     var isInfantOnly = ageAtDeath <= (RULES.infantMaxAge || 3);
 
     if (isInfantOnly) {
-      var inf = pickContent(rng, 'daily', Object.assign({}, ctxBase, { age: Math.max(0, ageAtDeath) }), used);
-      if (inf) {
-        lines.push({ kind: 'infant', age: ageAtDeath, text: fill(inf.text, birthYear), id: inf.id });
-        if (inf.recap) recapBits.push(inf.recap);
-        if (inf.source) sources.push(inf.source);
-      } else {
+      var infItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.max(0, ageAtDeath), 'infant', fill);
+      if (infItem) noteItem(infItem);
+      else {
         lines.push({
           kind: 'infant',
           age: Math.max(0, ageAtDeath),
@@ -280,21 +318,24 @@
       });
     } else {
       /* 童年 */
-      if (ageAtDeath >= 5) {
-        lines.push({
-          kind: 'childhood',
-          age: 7,
-          text: tmpl('childhood', birthYear + 7)
-        });
+      if (ageAtDeath >= 6) {
+        var childItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(9, ageAtDeath - 1), 'child', fill);
+        if (!childItem) {
+          lines.push({
+            kind: 'childhood',
+            age: Math.min(7, ageAtDeath - 1),
+            text: tmpl('childhood', birthYear + 7),
+            fallback: true
+          });
+        } else noteItem(childItem);
       }
 
-      /* 日常 */
-      var dailyAge = Math.min(Math.floor(ageAtDeath * 0.45), ageAtDeath - 1);
-      var daily = pickContent(rng, 'daily', Object.assign({}, ctxBase, { age: dailyAge }), used);
-      if (daily) {
-        lines.push({ kind: 'daily', age: dailyAge, text: fill(daily.text, birthYear + dailyAge), id: daily.id });
-        if (daily.recap) recapBits.push(daily.recap);
-      } else {
+      /* 成年日常（可两拍）；短命世不硬套成年标签 */
+      var dailyAge = Math.min(Math.max(ageAtDeath >= 12 ? 12 : 6, Math.floor(ageAtDeath * 0.4)), ageAtDeath - 1);
+      var adultStage = ageAtDeath >= 12 ? 'adult' : null;
+      var d1 = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, dailyAge, adultStage, fill);
+      if (d1) noteItem(d1);
+      else {
         lines.push({
           kind: 'daily',
           age: dailyAge,
@@ -302,13 +343,31 @@
           fallback: true
         });
       }
+      if (ageAtDeath >= 25) {
+        var d2 = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.55), ageAtDeath - 1), 'adult', fill);
+        if (d2) noteItem(d2);
+      }
 
-      /* 暖意 */
+      /* 家庭 / 节庆 / 疾患 / 老年：按寿命择要插入 */
+      if (ageAtDeath >= 20 && rng() < 0.55) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(28, ageAtDeath - 1), 'family', fill));
+      }
+      if (ageAtDeath >= 12 && rng() < 0.35) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.5), ageAtDeath - 1), 'festival', fill));
+      }
+      if (ageAtDeath >= 8 && rng() < 0.4) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.65), ageAtDeath - 1), 'illness', fill));
+      }
+      if (ageAtDeath >= 58) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(ageAtDeath - 1, Math.max(58, ageAtDeath - 3)), 'old', fill));
+      }
+
+      /* 暖意（可两拍） */
       var warmAge = Math.min(Math.floor(ageAtDeath * 0.6), ageAtDeath - 1);
       var warm = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warmAge }), used);
       if (warm) {
         lines.push({ kind: 'warm', age: warmAge, text: fill(warm.text, birthYear + warmAge), id: warm.id });
-        if (warm.recap) recapBits.push(warm.recap);
+        noteItem(warm);
       } else if (ageAtDeath >= 10) {
         lines.push({
           kind: 'warm',
@@ -317,22 +376,27 @@
           fallback: true
         });
       }
+      if (ageAtDeath >= 30 && rng() < 0.45) {
+        var warm2 = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: Math.min(ageAtDeath - 1, warmAge + 5) }), used);
+        if (warm2) {
+          lines.push({ kind: 'warm', age: warmAge, text: fill(warm2.text, birthYear + warmAge), id: warm2.id });
+          noteItem(warm2);
+        }
+      }
 
-      /* 世界层（旁置一句） */
+      /* 世界层 */
       var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: warmAge }), used);
       if (world) {
-        var wtext = fill(world.text, birthYear);
         lines.push({
           kind: 'world',
           age: null,
-          text: wtext,
+          text: fill(world.text, birthYear),
           credibility: world.credibility,
           source: world.source,
           approx: world.approx,
           id: world.id
         });
-        if (world.source) sources.push(world.source);
-        if (world.recap) recapBits.push(world.recap);
+        noteItem(world);
       }
 
       /* 真人层【待先生定权重】 */
@@ -348,13 +412,12 @@
             approx: person.approx,
             id: person.id
           });
-          if (person.source) sources.push(person.source);
-          if (person.recap) recapBits.push(person.recap);
+          noteItem(person);
         }
       }
 
       /* 抉择 */
-      if (ageAtDeath >= 16) {
+      if (ageAtDeath >= 14) {
         var chAge = Math.min(Math.floor(ageAtDeath * 0.7), ageAtDeath - 1);
         var choice = pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: chAge }), used);
         if (choice && choice.options && choice.options.length >= 2) {
@@ -369,9 +432,8 @@
             optionId: opt.id,
             tags: opt.tags || []
           });
-          if (choice.recap) recapBits.push(choice.recap);
+          noteItem(choice);
           if (opt.tags) tags = tags.concat(opt.tags);
-          /* 印记 */
           IMPRINTS.forEach(function (im) {
             var wr = im.writeWhen || {};
             if (wr.kinds && wr.kinds.indexOf('choice') >= 0) {
@@ -384,7 +446,6 @@
         }
       }
 
-      /* 已有印记可读 */
       IMPRINTS.forEach(function (im) {
         if (!state.imprints[im.id]) return;
         if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
@@ -441,6 +502,7 @@
       yearCursor: startYear,
       lives: [],
       imprints: {},
+      usedContentIds: {}, /* 整局去重，降低连投重复 */
       ended: false,
       endReason: null,
       startYear: startYear

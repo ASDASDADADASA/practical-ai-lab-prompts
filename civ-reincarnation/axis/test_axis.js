@@ -28,11 +28,11 @@ TL.SEGMENTS.forEach(function (s) {
   ['world', 'people', 'daily', 'warm', 'choices'].forEach(function (k) {
     if (!c[k] || !c[k].length) fail(s.id + '.' + k + ' 空白');
   });
-  if ((c.daily || []).length < 12) fail(s.id + '.daily <12');
-  if ((c.warm || []).length < 4) fail(s.id + '.warm <4');
-  if ((c.choices || []).length < 3) fail(s.id + '.choices <3');
-  if ((c.world || []).length < 3) fail(s.id + '.world <3');
-  if ((c.people || []).length < 3) fail(s.id + '.people <3');
+  if ((c.daily || []).length < 80) fail(s.id + '.daily <80');
+  if ((c.warm || []).length < 30) fail(s.id + '.warm <30');
+  if ((c.choices || []).length < 15) fail(s.id + '.choices <15');
+  if ((c.world || []).length < 6) fail(s.id + '.world <6');
+  if ((c.people || []).length < 6) fail(s.id + '.people <6');
 });
 
 TL.REGIONS.forEach(function (r) {
@@ -58,6 +58,8 @@ var earlyTotal = 0;
 var bannedHits = 0;
 var leakHits = 0;
 var blankBrace = 0;
+var withinDup = 0;
+var withinTotal = 0;
 
 for (var seed = 1; seed <= N; seed++) {
   var st = Eng.createState({ seed: seed, startYear: TL.META.axisStart });
@@ -68,6 +70,7 @@ for (var seed = 1; seed <= N; seed++) {
   if (last.deathYear > TL.META.axisEnd) fail('越轴 ' + seed + ' death=' + last.deathYear);
   lifeSum += st.lives.length;
 
+  var runSeen = Object.create(null);
   st.lives.forEach(function (life) {
     if (life.birthYear <= -1000) {
       earlyTotal++;
@@ -75,6 +78,12 @@ for (var seed = 1; seed <= N; seed++) {
     }
     var blob = life.lines.map(function (l) { return l.text; }).join('\n');
     if (blob.indexOf('{') >= 0 || blob.indexOf('}') >= 0) blankBrace++;
+    life.lines.forEach(function (l) {
+      if (!l.text || l.kind === 'birth' || l.kind === 'death' || l.kind === 'imprint') return;
+      withinTotal++;
+      if (runSeen[l.text]) withinDup++;
+      else runSeen[l.text] = 1;
+    });
     BANNED_WORDS.forEach(function (w) {
       if (blob.indexOf(w) >= 0) {
         bannedHits++;
@@ -114,6 +123,11 @@ TL.SEGMENTS.forEach(function (s) {
   if (!life) fail('段起点无法开局 ' + s.id);
 });
 ok('各段起点可开局');
+
+var dupRate = withinTotal ? (100 * withinDup / withinTotal) : 0;
+info('单局内正文整句重复率 ' + dupRate.toFixed(2) + '% (' + withinDup + '/' + withinTotal + ')');
+if (dupRate > 12) fail('单局内整句重复率过高 ' + dupRate.toFixed(2) + '%');
+else ok('单局内整句重复率可接受');
 
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);

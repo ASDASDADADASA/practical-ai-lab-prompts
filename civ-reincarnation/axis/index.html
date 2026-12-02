@@ -220,15 +220,18 @@
         life.lines.forEach(function (ln) {
           var li = document.createElement('li');
           var label = {
-            birth: '生', childhood: '幼', infant: '幼', daily: '常', warm: '暖',
+            birth: '生', childhood: '幼', child: '幼', infant: '幼', daily: '常', adult: '常',
+            family: '家', festival: '节', illness: '疾', old: '老', warm: '暖',
             world: '世', people: '人', choice: '抉', death: '终', imprint: '印'
-          }[ln.kind] || '';
+          }[ln.kind] || (ln.stage && { child: '幼', adult: '常', family: '家', festival: '节', illness: '疾', old: '老', infant: '幼' }[ln.stage]) || '';
           li.innerHTML = (label ? '<span class="tag">[' + label + ']</span>' : '') + escapeHtml(ln.text);
           if (ln.source) {
             li.innerHTML += '<div class="source">出处：' + escapeHtml(ln.source) + '</div>';
-          } else if (ln.credibility === 'approx' && ln.approx) {
+          } else if (ln.approx && (ln.credibility === 'approx' || ln.kind === 'world' || ln.kind === 'people')) {
             li.innerHTML += '<div class="source">约：' + escapeHtml(ln.approx.range || '') +
               ' · 依据：' + escapeHtml(ln.approx.basis || '') + '</div>';
+          } else if (ln.credibility === 'modeled') {
+            li.innerHTML += '<div class="source">建模估算，非史料原文</div>';
           }
           ul.appendChild(li);
         });
