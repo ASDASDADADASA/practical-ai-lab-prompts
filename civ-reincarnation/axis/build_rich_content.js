@@ -10,15 +10,20 @@ var farm = require('./seeds_farm_classic.js');
 var island = require('./seeds_choices_island.js');
 var stages = require('./seeds_stages_extra.js');
 var choicesExtra = require('./seeds_choices_extra.js');
+var worldPad = require('./seeds_world_people_pad.js');
+var eraFlavor = require('./seeds_era_flavor.js');
 var expand = require('./expand_phrases.js');
 var mega = require('./expand_mega.js');
 
 var FORAGE_LIV = ['forage', 'fish', 'herd', 'garden', 'island'];
 var FARM_LIV = ['farm', 'garden'];
 var LEAK_RE = /田埂|麦收|织布|守铺|油灯|工牌|车间|上工|教室|饭盒|西红柿|番茄/;
+var AWKWARD_RE = /汤掖好|被角又热|被角倒掉|被角移远|被角重新灌满|汤倒掉|汤移远|汤重新灌满|宽估并置|无名的手艺|放回原处。$/;
 
 function scrub(arr) {
-  return (arr || []).filter(function (s) { return s && !LEAK_RE.test(s); });
+  return (arr || []).filter(function (s) {
+    return s && !LEAK_RE.test(s) && !AWKWARD_RE.test(s);
+  });
 }
 
 function approx(text, range, basis, recap) {
@@ -312,7 +317,10 @@ function buildPools() {
     illness: expand.unique(scrub(forage.illness).concat(scrub(stages.illness), by.care.slice(120, 200))),
     festival: expand.unique(scrub(forage.festival).concat(scrub(stages.festival), by.care.slice(200, 280))),
     family: expand.unique(scrub(farm.family).concat(scrub(stages.family), by.care.slice(280))),
-    deathMoment: expand.unique(scrub(stages.death_moment || [])),
+    deathMoment: expand.unique(scrub(eraFlavor.shortLife || [])),
+    eraEarly: expand.unique(scrub(eraFlavor.early || [])),
+    eraMiddle: expand.unique(scrub(eraFlavor.middle || [])),
+    eraLate: expand.unique(scrub(eraFlavor.late || [])),
     choices: (island.choices || []).concat(choicesExtra.choices || [])
   };
 }
@@ -378,10 +386,19 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   pushDaily(takeUnique(shuffle(pools.infant, idx + 3), 20, usedGlobal), 'infant', null, 0, 5);
   pushDaily(takeUnique(shuffle(pools.child, idx + 4), 35, usedGlobal), 'child', null, 5, 18);
   pushDaily(takeUnique(shuffle(pools.family, idx + 5), 28, usedGlobal), 'family', FARM_LIV.concat(['herd']), 16, 70);
-  pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 20, usedGlobal), 'festival', null, 8, 90);
+  pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 18, usedGlobal), 'festival', null, 8, 90);
   pushDaily(takeUnique(shuffle(pools.illness, idx + 7), 28, usedGlobal), 'illness', null, 1, 95);
   pushDaily(takeUnique(shuffle(pools.old, idx + 8), 28, usedGlobal), 'old', null, 55, 100);
   pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 8);
+
+  /* 时代感专库 */
+  if (era < 9) {
+    pushDaily(takeUnique(shuffle(pools.eraEarly, idx + 17), 24, usedGlobal), 'adult', ['forage', 'fish', 'herd', 'island', 'farm'], 8, 90);
+  } else if (era < 18) {
+    pushDaily(takeUnique(shuffle(pools.eraMiddle, idx + 17), 24, usedGlobal), 'adult', ['farm', 'garden', 'herd', 'fish'], 10, 90);
+  } else {
+    pushDaily(takeUnique(shuffle(pools.eraLate, idx + 17), 24, usedGlobal), 'adult', ['farm'], 12, 90);
+  }
 
   /* 暖意 */
   var warmPool = era < 12
@@ -417,30 +434,18 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   var world = (WORLD[sid] || []).map(function (item, i) {
     return Object.assign({ id: sid + '_world_' + String(i + 1).padStart(2, '0') }, item);
   });
-  /* 补到每段 ≥12：用段标签宽估条目，明确 approx */
-  while (world.length < 12) {
-    var wi = world.length + 1;
-    world.push({
-      id: sid + '_world_' + String(wi).padStart(2, '0'),
-      text: seg.label + '这一时期，各地人群的日常生活仍以本地生计为主（宽估并置）。',
-      credibility: 'approx',
-      approx: { range: seg.from + '至' + seg.to + '（段界）', basis: '按本轴分段标签所作的时代气氛宽估，非单一史实事件' },
-      recap: seg.label + '的日常并置'
-    });
-  }
   var people = (PEOPLE[sid] || []).map(function (item, i) {
     return Object.assign({ id: sid + '_people_' + String(i + 1).padStart(2, '0') }, item);
   });
-  while (people.length < 12) {
-    var pi = people.length + 1;
-    people.push({
-      id: sid + '_people_' + String(pi).padStart(2, '0'),
-      text: '这一带有个只会干一件活的人，别人只记得他的手艺，不记得他的名字。',
-      credibility: 'approx',
-      approx: { range: '约' + seg.label, basis: '无名劳动者的结构性常见，非可考个人' },
-      recap: '无名的手艺'
-    });
-  }
+  var pad = worldPad[sid] || { world: [], people: [] };
+  pad.world.forEach(function (item) {
+    if (world.length >= 12) return;
+    world.push(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item));
+  });
+  pad.people.forEach(function (item) {
+    if (people.length >= 12) return;
+    people.push(Object.assign({ id: sid + '_people_' + String(people.length + 1).padStart(2, '0') }, item));
+  });
 
   return {
     world: world,

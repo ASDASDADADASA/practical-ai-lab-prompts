@@ -99,9 +99,9 @@
       r('mesoamerica', '中部美洲高地', -3000, -300, ['garden', 'farm', 'forage'], '中部美洲高地定居与农作物驯化；文字传统相对较晚'),
       r('amazon_basin', '亚马孙流域', -3000, null, ['forage', 'fish', 'garden'], '亚马孙流域人群长期在场；早期无拼音文字传统'),
       r('na_woodland', '北美林地', -3000, null, ['forage', 'fish', 'garden'], '北美东部林地人群长期在场；早期无拼音文字'),
-      r('arctic_coast', '北极沿岸', -3000, null, ['fish', 'forage'], '北极沿岸渔猎人群长期在场；早期无拼音文字'),
-      r('australia_arid', '澳大利亚干旱区', -3000, null, ['forage'], '澳大利亚大陆人群长期在场；早期无拼音文字'),
-      r('tasmania', '塔斯马尼亚', -3000, null, ['forage', 'fish'], '塔斯马尼亚人群长期在场；早期无拼音文字'),
+      r('arctic_coast', '北极沿岸', -3000, null, ['fish', 'forage'], '北极沿岸渔猎人群长期在场；早期无拼音文字', ['干冷', '起风', '落雪', '返潮']),
+      r('australia_arid', '澳大利亚干旱区', -3000, null, ['forage'], '澳大利亚大陆人群长期在场；早期无拼音文字', ['干热', '起风', '干冷', '扬尘']),
+      r('tasmania', '塔斯马尼亚', -3000, null, ['forage', 'fish'], '塔斯马尼亚人群长期在场；早期无拼音文字', ['落雨', '起风', '干冷', '返潮']),
       r('new_guinea', '新几内亚高地', -3000, null, ['garden', 'forage'], '新几内亚高地园圃与采集；早期无拼音文字'),
       r('pacific_islands', '太平洋岛群', -3000, null, ['island', 'fish', 'garden'], '太平洋岛屿航海定居（具体岛链年代宽估）；早期无拼音文字'),
       r('japan_arch', '日本列岛', -3000, 500, ['fish', 'forage', 'garden'], '日本列岛绳文以降长期有人；汉字传入相对较晚'),
@@ -110,10 +110,10 @@
       r('se_asia_islands', '东南亚群岛', -3000, 700, ['island', 'fish', 'garden'], '东南亚群岛航海与园圃；文字传统相对较晚'),
       r('europe_atlantic', '欧洲大西洋沿岸', -3000, -500, ['farm', 'fish', 'herd'], '欧洲大西洋沿岸农牧；本地字母传统晚于地中海'),
       r('europe_central', '欧洲中部', -3000, -100, ['farm', 'herd', 'garden'], '欧洲中部农牧聚落；文字使用随古典世界扩展'),
-      r('scandinavia', '斯堪的纳维亚', -3000, 200, ['fish', 'forage', 'herd'], '斯堪的纳维亚渔猎牧；卢尼文等较晚'),
-      r('british_isles', '不列颠群岛', -3000, 100, ['farm', 'fish', 'herd'], '不列颠群岛农牧；罗马前后文字增多'),
-      r('caribbean', '加勒比诸岛', -3000, null, ['island', 'fish', 'garden'], '加勒比诸岛人群活动（具体迁徙年代宽估）；早期无拼音文字'),
-      r('madagascar', '马达加斯加', -500, null, ['island', 'garden', 'fish'], '马达加斯加人类定居年代取常见宽估约前一千纪中后叶；早期无拼音文字')
+      r('scandinavia', '斯堪的纳维亚', -3000, 200, ['fish', 'forage', 'herd'], '斯堪的纳维亚渔猎牧；卢尼文等较晚', ['落雨', '起风', '干冷', '返潮']),
+      r('british_isles', '不列颠群岛', -3000, 100, ['farm', 'fish', 'herd'], '不列颠群岛农牧；罗马前后文字增多', ['落雨', '起风', '返潮', '干冷']),
+      r('caribbean', '加勒比诸岛', -3000, null, ['island', 'fish', 'garden'], '加勒比诸岛人群活动（具体迁徙年代宽估）；早期无拼音文字', ['闷热', '落雨', '起风', '返潮']),
+      r('madagascar', '马达加斯加', -500, null, ['island', 'garden', 'fish'], '马达加斯加人类定居年代取常见宽估约前一千纪中后叶；早期无拼音文字', ['闷热', '落雨', '起风', '干热'])
     ],
 
     /* 词表：按生计／时代。程序只按 id 取，不写死具体词。 */
@@ -264,10 +264,10 @@
     CONTENT: {}
   };
 
-  function r(id, label, presentFrom, writingFrom, livelihoods, basis) {
+  function r(id, label, presentFrom, writingFrom, livelihoods, basis, weather) {
     var axisStart = -3000;
     var birthFrom = presentFrom < axisStart ? axisStart : presentFrom;
-    return {
+    var row = {
       id: id,
       label: label,
       presentFrom: presentFrom,
@@ -276,6 +276,8 @@
       livelihoods: livelihoods,
       basis: basis
     };
+    if (weather && weather.length) row.weather = weather;
+    return row;
   }
 
   /* 每段预置空内容壳，便于填充文件按段写入 */

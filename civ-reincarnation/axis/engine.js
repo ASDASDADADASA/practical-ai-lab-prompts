@@ -162,6 +162,9 @@
     var tables = slotTablesFor(region, liv);
     return String(text).replace(/\{([^}]+)\}/g, function (_, key) {
       if (key === '地名') return region.label;
+      if (key === '天气' && region.weather && region.weather.length) {
+        return pick(rng, region.weather);
+      }
       var pool = [];
       tables.forEach(function (t) {
         if (t[key]) pool = pool.concat(t[key]);
