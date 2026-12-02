@@ -633,6 +633,58 @@ else ok('抉择常改写随后日子');
 if (choiceGrown && residueMissing / choiceGrown > 0.35) fail('抉择 authored residue 过稀 ' + residueMissing + '/' + choiceGrown);
 else ok('抉择多走 authored residue');
 
+/* 十固定种子的代表世界句不得互抄同一句 */
+var TEN_SEEDS = [
+  { id: 'P1', seed: 42 }, { id: 'P2', seed: 7 }, { id: 'P3', seed: 99 }, { id: 'P4', seed: 3 },
+  { id: 'P5', seed: 17 }, { id: 'P6', seed: 1900, start: 1900 }, { id: 'P7', seed: 55 },
+  { id: 'P8', seed: 88 }, { id: 'P9', seed: 123 }, { id: 'P10', seed: 777 }
+];
+var tenWorlds = [];
+var tenWorldDup = null;
+TEN_SEEDS.forEach(function (p) {
+  var st = Eng.createState({ seed: p.seed, startYear: p.start });
+  var g = 0;
+  var picked = null;
+  while (!st.ended && g < 100) {
+    var life = Eng.nextLife(st, { deferChoice: true });
+    if (!life) break;
+    if (life.infantOnly || !life.openChoice) {
+      var qq = 0;
+      while (life.openChoice && !life.complete && qq < 8) {
+        Eng.resolveChoice(st, life.openChoice.options[0].id);
+        qq++;
+      }
+      g++;
+      continue;
+    }
+    while (life.openChoice && !life.complete) Eng.resolveChoice(st, life.openChoice.options[0].id);
+    var w = null;
+    (life.lines || []).forEach(function (ln) {
+      if (ln.kind === 'world' && ln.text) w = ln.text;
+    });
+    if (w && tenWorlds.indexOf(w) < 0) {
+      picked = w;
+      break;
+    }
+    if (w && !picked) picked = w;
+    g++;
+  }
+  if (!picked) {
+    tenWorldDup = p.id + ' 无世界句';
+  } else if (tenWorlds.indexOf(picked) >= 0) {
+    tenWorldDup = p.id + ' 与先种子共用「' + picked + '」';
+  } else {
+    tenWorlds.push(picked);
+  }
+});
+if (tenWorldDup) fail('十种子世界句撞车：' + tenWorldDup);
+else ok('十固定种子世界句互不重复');
+if (tenWorlds.some(function (w) { return /你听见河谷那边有人争水|你听见——/.test(w); })) {
+  fail('十种子世界句仍含听闻字幕腔');
+} else {
+  ok('十种子世界句无听闻字幕腔');
+}
+
 /* 中局序列化：刷新后抉择队列与世数仍在 */
 var stS = Eng.createState({ seed: 42 });
 var lifeS = Eng.nextLife(stS, { deferChoice: true });

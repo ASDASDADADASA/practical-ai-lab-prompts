@@ -1,7 +1,7 @@
 /* 世界层：贴身可感（你听见／门口／夜里），按段×大区；取代通史讲义句 */
 'use strict';
 
-function L(text, zones, recap) {
+function L(text, zones, recap, regions) {
   var o = {
     text: text,
     credibility: 'approx',
@@ -9,6 +9,7 @@ function L(text, zones, recap) {
     when: { zones: zones && zones.length ? zones : ['global'] }
   };
   if (recap) o.recap = recap;
+  if (regions && regions.length) o.when.regions = regions;
   return o;
 }
 
@@ -21,19 +22,22 @@ function seg(lines) { return pack(lines); }
 
 var LIVED = {
   s01: seg([
-    L('你听见河谷那边有人争水，木棍敲在木桶上。', ['near_east', 'east_asia', 'africa'], '争水声'),
+    L('你蹲在渠边打水，上游木棍敲桶争水，水花溅到你膝上。', ['near_east', 'africa'], '渠边溅水', ['nile_valley', 'mesopotamia', 'levant']),
     L('夜里狗先叫起来，你知道牧群又从暗处擦边过去。', ['steppe', 'near_east', 'africa'], '狗先叫'),
     L('你把兽脂灯芯剪短一截，省过这夜的油。', ['arctic'], '省灯油'),
-    L('你用石板压严薯窖口，怕霜气渗进去。', ['americas'], '压薯窖'),
-    L('环礁上你把淡水罐藏进阴影，比藏鱼更紧。', ['oceania', 'pacific'], '淡水紧'),
-    L('井边排队的人比议事的人到得更早，你站在队尾听他们骂旱。', ['africa'], '井边排'),
-    L('你看见贝壳珠被一双手递出营外，说要换盐。', ['americas', 'near_east', 'oceania'], '珠子走')
+    L('你用石板压严薯窖口，怕霜气渗进去。', ['americas'], '压薯窖', ['andes', 'mesoamerica']),
+    L('环礁上你把淡水罐藏进阴影，比藏鱼更紧。', ['oceania', 'pacific'], '淡水紧', ['pacific_islands', 'se_asia_islands']),
+    L('井边排队的人比议事的人到得更早，你站在队尾听他们骂旱。', ['africa'], '井边排', ['southern_africa', 'sahel', 'east_africa_rift', 'west_africa_forest']),
+    L('你把贝壳珠按进棕榈叶包，要拿去高地换盐巴。', ['oceania'], '珠换盐', ['new_guinea', 'pacific_islands']),
+    L('市集上你用两粒琉璃珠换一小撮盐，秤星被风吹歪。', ['near_east'], '珠换盐', ['anatolia', 'levant', 'mesopotamia']),
+    L('河滩上你把湿网摊开，看对岸有人抬木桶抢着汲水。', ['east_asia'], '河滩汲水', ['yellow_river', 'yangtze'])
   ]),
   s02: seg([
-    L('你路过工棚，听见青铜浇铸的嗡声比哭声还连。', ['near_east', 'east_asia'], '浇铸声'),
+    L('你路过工棚，青铜浇铸的热风扑脸，比哭声还连。', ['near_east', 'east_asia'], '浇铸热'),
     L('城墙加高的那年，你走更远才拾得到柴。', ['near_east', 'east_asia'], '柴远'),
-    L('你把坚果仓底垫上石板，听老鼠在夜里改道。', ['americas'], '防鼠仓'),
-    L('河汛涨时你把园圃挪上土台，泥糊到膝。', ['americas'], '挪土台'),
+    L('你把坚果仓底垫上石板，听老鼠在夜里改道。', ['americas'], '防鼠仓', ['na_woodland', 'mesoamerica']),
+    L('河汛涨时你把园圃挪上土台，泥糊到膝。', ['americas'], '挪土台', ['amazon_basin', 'caribbean']),
+    L('霜季你把梯田渠闸石板抬高一指，手被水咬白。', ['americas'], '抬闸', ['andes']),
     L('你跟着歌谣找水坑，词外人听不懂，脚步却稳。', ['oceania'], '水坑歌'),
     L('铁渣堆边你捂住口鼻，烟比神庙香更早扑脸。', ['africa'], '铁渣烟')
   ]),
