@@ -728,6 +728,7 @@ function peopleVerbPattern(text) {
     return '#';
   });
 }
+var PEOPLE_READ_ALOUD_BAN = /你(侧身|低头|抬手|退半步)把|压下过|掖严稳|挪净起|灌起净|灌实起|掐稳净|压实起|扣回稳|拨齐过|剔走稳|靠回开|焐密过|托下稳|罩稳开|抽拢好|推满好|灌拢起|压拢起|[托挑掰扶递拍盖压拨抽舀擦捂夹捻刮理塞叠卷扇拧垫吹掐扣灌扫晾折按罩剔搓掖挪焐抖提推拉送迎拦避贴靠捧端抬][回出开稳过净严住顺干热灭好起下走满尽齐拢正平实密松低高近远清][过起稳开净让妥好]/;
 var guiPeopleBySeed = {};
 var guiActsBySeed = {};
 var guiVerbsBySeed = {};
@@ -736,6 +737,7 @@ var guiPeopleCrumbFail = null;
 var guiPeopleLivFail = null;
 var guiPeopleFamilyFail = null;
 var guiPeopleVerbDup = null;
+var guiPeopleReadAloudFail = null;
 var PEOPLE_CRUMB_RE = /——|肩头的布还潮着|腕上被绳勒出一道浅印|掌心还留着对方袖口的潮气|下一班的人已经站到你背后/;
 var PEOPLE_PLACE_BAN = [
   { re: /纱丽染坊/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, amazon_basin: 1, europe_central: 1 } },
@@ -785,6 +787,9 @@ GUI_PEOPLE_SEEDS.forEach(function (p) {
       verbs[vp] = ln.text;
       if (!guiPeopleFamilyFail && (/勒紧|索子勒进掌心/.test(act) || /糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act))) {
         guiPeopleFamilyFail = p.id + ' 禁用族「' + act + '」';
+      }
+      if (!guiPeopleReadAloudFail && PEOPLE_READ_ALOUD_BAN.test(ln.text)) {
+        guiPeopleReadAloudFail = p.id + ' 朗读失败「' + ln.text + '」';
       }
       if (!guiPeopleCrumbFail && PEOPLE_CRUMB_RE.test(ln.text)) {
         guiPeopleCrumbFail = p.id + '「' + ln.text + '」';
@@ -876,6 +881,8 @@ if (guiPeopleLivFail) fail('GUI三开局 [人] 动作与生计不符：' + guiPe
 else ok('GUI三开局 [人] 动作贴合生计');
 if (guiPeopleFamilyFail) fail('GUI三开局 [人] 仍含禁用动作族：' + guiPeopleFamilyFail);
 else ok('GUI三开局 [人] 无勒紧／糊住畦边禁用族');
+if (guiPeopleReadAloudFail) fail('GUI三开局 [人] 朗读测试失败：' + guiPeopleReadAloudFail);
+else ok('GUI三开局 [人] 朗读测试通过');
 if (guiFamilyShared) fail('GUI三开局 [人] 跨种子共享禁用族：' + guiFamilyShared);
 else ok('GUI三开局 [人] 跨种子无勒紧／糊住畦边共享');
 if (guiPeopleVerbDup) fail('GUI三开局 [人] 同种子动词骨架撞车：' + guiPeopleVerbDup);
@@ -904,6 +911,19 @@ else {
   }
 }
 
+if (fs.existsSync(path.join(__dirname, '_gen_people_verbs.js'))) fail('仍残留 verb×frame 生成器 _gen_people_verbs.js');
+else ok('无 verb×frame 生成器文件');
+var handPeople = require('./seeds_people_region.js');
+var handBanHits = 0;
+['early','mid','late'].forEach(function (b) {
+  Object.keys(handPeople[b] || {}).forEach(function (rid) {
+    (handPeople[b][rid] || []).forEach(function (line) {
+      if (PEOPLE_READ_ALOUD_BAN.test(line)) handBanHits++;
+    });
+  });
+});
+if (handBanHits) fail('手写真人库朗读禁式命中 ' + handBanHits);
+else ok('手写真人库通过朗读禁式');
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);
 var out = path.join(__dirname, 'test_axis.txt');

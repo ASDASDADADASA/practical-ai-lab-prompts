@@ -836,10 +836,11 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
 
 var pools = buildPools();
 var usedGlobal = Object.create(null);
-var usedPeople = Object.create(null);
-var usedPeopleActs = Object.create(null);
 var out = {};
 TL.SEGMENTS.forEach(function (seg, idx) {
+  /* 真人句按段独立去重：手写库有限，禁止跨段抽干后空白 */
+  var usedPeople = Object.create(null);
+  var usedPeopleActs = Object.create(null);
   out[seg.id] = buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs);
 });
 
