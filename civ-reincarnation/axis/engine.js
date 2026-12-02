@@ -202,13 +202,20 @@
   }
 
   function pickContent(rng, kind, ctx, usedIds, preferStage) {
-    var pool = contentPool(ctx.segmentId, kind).filter(function (item) {
+    function idFree(item) {
       if (usedIds[item.id]) return false;
       if (ctx.runUsed && ctx.runUsed[item.id]) return false;
-      return whenOk(item.when, ctx);
+      return true;
+    }
+    function textFree(item) {
+      if (ctx.runUsedText && item.text && ctx.runUsedText[item.text]) return false;
+      return true;
+    }
+    var pool = contentPool(ctx.segmentId, kind).filter(function (item) {
+      return idFree(item) && textFree(item) && whenOk(item.when, ctx);
     });
     if (!pool.length) {
-      /* 本局已用尽时，退回段内未用（仍避本世重复） */
+      /* 正文已用尽时：仍避本世 id，优先未用正文的其它段副本不可再取，故退回段内未用 id */
       pool = contentPool(ctx.segmentId, kind).filter(function (item) {
         if (usedIds[item.id]) return false;
         return whenOk(item.when, ctx);
@@ -217,11 +224,15 @@
     if (!pool.length) return null;
     if (preferStage) {
       var staged = pool.filter(function (item) { return item.stage === preferStage; });
-      if (staged.length) pool = staged;
+      if (staged.length) {
+        var stagedFresh = staged.filter(textFree);
+        pool = stagedFresh.length ? stagedFresh : staged;
+      }
     }
     var item = pick(rng, pool);
     usedIds[item.id] = true;
     if (ctx.runUsed) ctx.runUsed[item.id] = true;
+    if (ctx.runUsedText && item.text) ctx.runUsedText[item.text] = true;
     return item;
   }
 
@@ -233,10 +244,12 @@
     if (kind === 'daily') {
       displayKind = stage || 'daily';
     }
+    var filled = fillFn(item.text, birthYear + (age || 0));
+    if (ctx.runUsedText && filled) ctx.runUsedText[filled] = true;
     var entry = {
       kind: displayKind,
       age: age,
-      text: fillFn(item.text, birthYear + (age || 0)),
+      text: filled,
       id: item.id,
       credibility: item.credibility,
       source: item.source,
@@ -277,7 +290,8 @@
       livelihoods: livelihood ? [livelihood] : region.livelihoods,
       hasWriting: writing,
       tags: tags,
-      runUsed: state.usedContentIds
+      runUsed: state.usedContentIds,
+      runUsedText: state.usedContentTexts
     };
 
     function fill(text, year) {
@@ -510,7 +524,8 @@
       yearCursor: startYear,
       lives: [],
       imprints: {},
-      usedContentIds: {}, /* 整局去重，降低连投重复 */
+      usedContentIds: {}, /* 整局按 id 去重 */
+      usedContentTexts: {}, /* 整局按正文去重（同文不同 id 也避） */
       ended: false,
       endReason: null,
       startYear: startYear

@@ -126,7 +126,7 @@ ok('各段起点可开局');
 
 var dupRate = withinTotal ? (100 * withinDup / withinTotal) : 0;
 info('单局内正文整句重复率 ' + dupRate.toFixed(2) + '% (' + withinDup + '/' + withinTotal + ')');
-if (dupRate > 12) fail('单局内整句重复率过高 ' + dupRate.toFixed(2) + '%');
+if (dupRate > 10) fail('单局内整句重复率过高 ' + dupRate.toFixed(2) + '%');
 else ok('单局内整句重复率可接受');
 
 /* 总量对标门槛（低于案例站仍报 INFO，过低才 FAIL） */
