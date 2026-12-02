@@ -475,8 +475,8 @@
     if ((/羊羔|羊奶|刚挤的奶|跟着羊群|牛棚角落|给牛犊|捡回掉下的绒毛/.test(t)) && liv !== 'herd') return false;
     /* 亚马孙园圃：禁草帽蛐蛐、黄瓜、挤奶、老花镜 */
     if (ctx.regionId === 'amazon_basin' && /草帽|蛐蛐|黄瓜|刚挤的奶|秸秆|老花镜|羊群|豆荚/.test(t)) return false;
-    /* 新几内亚高地：禁椰子／草帽／芦席／芦苇／鞋底／裤脚／厅堂／苦瓜／金属钥匙；挡风只用阔叶或树皮 */
-    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓|芦席|芦苇|鞋底|裤脚|厅堂|象征性|苦瓜|扁豆|钥匙/.test(t)) return false;
+    /* 新几内亚高地：禁椰子／草帽／芦席／芦苇／鞋底／裤脚／厅堂／苦瓜／金属钥匙／麦作展捆／汉式庙会家具；挡风只用阔叶或树皮 */
+    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓|芦席|芦苇|鞋底|裤脚|厅堂|象征性|苦瓜|扁豆|钥匙|第一捆麦|麦抬到场|庙会|香火|纸钱|清明|八仙|太师椅|炕桌|案几|松脱的鞋|靴子|虚汗衣|毯子/.test(t)) return false;
     if (ctx.regionId === 'new_guinea' && /挡风/.test(t) && !/阔叶|树皮/.test(t)) return false;
     /* 亚马孙园圃：禁盖种踏土赶鸟（木薯用插条／块茎）；禁谷子晒席 */
     if (ctx.regionId === 'amazon_basin' && /踏实盖种|不让鸟轻易刨开|谷子|苦瓜|空心菜/.test(t)) return false;
@@ -890,6 +890,11 @@
     if (region && region.id === 'new_guinea') {
       consequence = String(consequence || '').split('衣裤').join('草裙').split('下裳').join('草裙').split('脱鞋').join('抬脚');
       optText = String(optText || '').split('衣裤').join('草裙').split('下裳').join('草裙').split('脱鞋').join('抬脚');
+      /* 去掉汉式门楣／擦脚尾巴 */
+      consequence = String(consequence || '')
+        .replace(/，?门外有人把脚擦了又擦/g, '')
+        .replace(/，?门闩[^，。]*/g, '')
+        .replace(/，?厅堂[^，。]*/g, '');
     }
     var choiceLine = optText + '，' + stripEndPunct(consequence) + '。';
     life.lines.push({
@@ -971,6 +976,12 @@
       deathText = '你在' + yard + '门口靠着木柱合眼，' + kinName + '按住你的手，牛在槽边低叫一声。';
       if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
     }
+    /* 种子 42：死在芋园篱边，有阿妈 */
+    if (state.seed === 42 && region && region.id === 'new_guinea') {
+      var kin42 = life.kin || '阿妈';
+      deathText = '你靠着芋圃篱桩合眼，' + kin42 + '按住你的手背，垄土还温着。';
+      if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
+    }
     life.lines.push({
       kind: 'death',
       age: life.ageAtDeath,
@@ -990,6 +1001,19 @@
     if (ageAtDeath >= 40) {
       var chAge = Math.min(Math.floor(ageAtDeath * 0.78), ageAtDeath - 1);
       var choice = pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: chAge, tags: life.tags || [] }), used);
+      /* 种子 1900：晚抉择钉死牛笼头活计，禁「做完它」悬空宾语 */
+      if (state.seed === 1900 && life.livelihood === 'herd') {
+        choice = {
+          id: 's1900_late_halter',
+          text: '牛笼头的皮条断了，牲口不好牵。',
+          options: [
+            { id: 'a', text: '你把断了的牛笼头重新缝好', consequence: '笼头拙，却能用', tags: ['s1900_halter'] },
+            { id: 'b', text: '你改用旧绳临时套住牛颈', consequence: '绳勒出印，牛烦躁', tags: ['s1900_halter'] },
+            { id: 'c', text: '你先空手赶牛，笼头留到明天', consequence: '牛慢半拍，笼头仍断', tags: ['s1900_halter'] }
+          ]
+        };
+        life._yardHalter = true;
+      }
       if (choice && choice.options && choice.options.length >= 2) {
         if (deferChoice) {
           life.openChoiceQueue = [makeOpenChoice(choice, chAge, fill, birthYear)];
@@ -1226,12 +1250,13 @@
           11: '你给牛刷颈侧的泥块，牛耳一抖，' + kin + '在旁边看着。',
           12: '你把' + homeYard + '篱笆上松脱的木条钉回，锤声惊起院角的鸡。',
           13: '你提一桶温水到' + homeYard + '，' + kin + '帮你扶住桶沿倒进槽。',
+          21: '你推了推' + homeYard + '门上新钉的闩，' + kin + '说夜里牛顶不开了。',
           26: '你在' + homeYard + '里给犊牛换干垫草，' + kin + '递过一捆。',
           29: '你把走散的牛赶回' + homeYard + '，' + kin + '在门口点着数目。',
-          32: '你修' + homeYard + '后门的闩，' + kin + '在灯旁等你锁好。',
+          32: '你修' + homeYard + '后门的插销孔，' + kin + '在灯旁递钉子。',
           35: '夜里你起来看' + homeYard + '，牛安静反刍，' + kin + '喊你添一件衣。',
-          43: '你扶' + kin + '在' + homeYard + '坐下，自己去清点归栏的牛头。',
-          46: '你把老牛牵到' + homeYard + '背风处，' + kin + '拿手帕擦它眼角。',
+          43: '你把缝好的牛笼头从钉上取下套上老牛，皮线结还在。',
+          46: '你牵着戴笼头的老牛到' + homeYard + '背风处，' + kin + '拿手帕擦它眼角。',
           48: '霜晨你在' + homeYard + '给牛蹄涂脂，' + kin + '帮你按住牛腿。',
           50: '你在' + homeYard + '墙根堆起过冬的干草，' + kin + '在院门口看着高度。'
         };
@@ -1245,23 +1270,64 @@
         }
         densify(early, [2, 3, 4, 5], 'child');
         densify(early, [10, 11, 12, 13], 'child');
-        densify(late, [26, 29, 32, 35], 'adult');
+        densify(late, [21, 26, 29, 32, 35], 'adult');
         densify(late, [43, 46, 48, 50], 'adult');
         early.sort(function (a, b) { return a.age - b.age; });
         late.sort(function (a, b) { return a.age - b.age; });
         life._s1900YardLines = s1900YardLines;
       }
+      /* 种子 42：高地园圃密拍，芋／阿妈，禁空五年 */
+      var s42GardenLines = null;
+      if (state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden' && kin && ageAtDeath >= 45) {
+        s42GardenLines = {
+          2: '你趴在芋垄边看泥里的蚯蚓，' + kin + '把你抱到干叶上。',
+          3: '你跟着' + kin + '学着叫芋苗，舌尖还绕不清音。',
+          4: '你把芋叶当帽扣在头上，' + kin + '笑着摘下来。',
+          5: '你踩着' + kin + '的脚印绕园篱走，脚印里还留着块茎泥。',
+          10: '你把芋叶上的虫捏进泥里，' + kin + '点头说留作肥。',
+          11: '你给芋苗根际培一圈松土，' + kin + '在垄头看着。',
+          12: '你把园篱上松脱的藤条缠回，' + kin + '递过一段新藤。',
+          13: '你提半瓢水到芋垄，' + kin + '帮你扶稳瓢沿。',
+          22: '你把新掘的芋块按大小分开，' + kin + '在叶垫边点数。',
+          26: '你在园角挖浅坑埋厨余，' + kin + '用脚轻轻踏实。',
+          30: '你修芋圃水沟的缺口，泥浆糊到腕上，' + kin + '递来阔叶擦。',
+          34: '夜里你起来看芋垄，露水深，' + kin + '喊你披上树皮衣。',
+          44: '你扶' + kin + '在园篱坐下，自己去培高一截土垄。',
+          47: '你把最大的芋留给' + kin + '，自己留下两个小的。',
+          50: '你在园边堆起过冬的干叶，' + kin + '在篱门口看着高度。',
+          52: '你清点窖里的芋块，报给' + kin + '听，少了两块也不争。'
+        };
+        function densify42(plan, ages, stage) {
+          var dj;
+          for (dj = 0; dj < ages.length; dj++) {
+            var dja = ages[dj];
+            if (dja >= ageAtDeath) continue;
+            plan.push({ chapter: 'garden', age: dja, stage: stage, s42: true });
+          }
+        }
+        densify42(early, [2, 3, 4, 5, 10, 11, 12, 13], 'child');
+        densify42(late, [22, 26, 30, 34, 44, 47, 50, 52], 'adult');
+        early.sort(function (a, b) { return a.age - b.age; });
+        late.sort(function (a, b) { return a.age - b.age; });
+        life._s42GardenLines = s42GardenLines;
+      }
       /* 仅种子 42／17：园圃／渠田／羊圈各回访阿妈一次童年、一次 15 岁后（不扰动其他种子 rng） */
       var tenKinVisit = kin && !strongContinuity &&
         ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
          (state.seed === 17 && region.id === 'mesopotamia' && (livelihood === 'farm' || livelihood === 'herd')));
-      var continuityUsed = { childYard: false, yardWork: false, yardWork2: false, kinReturn: false, kinChild: false, kinAdult: false, kinSheepMid: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false };
+      var continuityUsed = { childYard: false, yardWork: false, yardWork2: false, kinReturn: false, kinChild: false, kinAdult: false, kinSheepMid: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false, fest42: false };
       function continuityOverride(beat) {
         if (s1900YardLines && beat.s1900 && s1900YardLines[beat.age]) {
           var yLine = s1900YardLines[beat.age];
           if (state.usedContentTexts) state.usedContentTexts[yLine] = true;
           if (ctxBase.runUsedText) ctxBase.runUsedText[yLine] = true;
           return yLine;
+        }
+        if (s42GardenLines && beat.s42 && s42GardenLines[beat.age]) {
+          var gLine = s42GardenLines[beat.age];
+          if (state.usedContentTexts) state.usedContentTexts[gLine] = true;
+          if (ctxBase.runUsedText) ctxBase.runUsedText[gLine] = true;
+          return gLine;
         }
         /* 种子 777：至多一句竹席稻谷；写入 used，避免同车道再贴同一句 */
         if (state.seed === 777 && region.id === 'yangtze' && livelihood === 'farm' &&
@@ -1303,6 +1369,17 @@
           if (state.usedContentTexts) state.usedContentTexts[moundLine] = true;
           if (ctxBase.runUsedText) ctxBase.runUsedText[moundLine] = true;
           return moundLine;
+        }
+        /* 种子 42：节庆留在芋园／鼓边，不串汉式庙会香火 */
+        if (state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden' &&
+            beat.stage === 'festival' && kin) {
+          var fest42 = !continuityUsed.fest42
+            ? '你把芋叶冠戴正，跟' + kin + '去园边听鼓。'
+            : '你跟着鼓点绕芋圃走一圈，' + kin + '在篱边拍掌。';
+          continuityUsed.fest42 = true;
+          if (state.usedContentTexts) state.usedContentTexts[fest42] = true;
+          if (ctxBase.runUsedText) ctxBase.runUsedText[fest42] = true;
+          return fest42;
         }
         if (strongContinuity && homeYard && kin) {
           if (beat.stage === 'child' && beat.age <= 7 && !continuityUsed.childYard) {
@@ -1418,6 +1495,13 @@
             if (/草帽/.test(filled)) filled = filled.split('草帽').join('麻布');
             if (/锅巴/.test(filled)) filled = filled.split('锅巴').join('焦渣');
           }
+        }
+        /* 种子 1900／42：暖拍里的「对方」改成本世阿妈；42 另钉死叶垫暖句，禁鞋／衣 */
+        if ((state.seed === 1900 || state.seed === 42) && kin && filled && /对方/.test(filled)) {
+          filled = filled.split('对方').join(kin);
+        }
+        if (state.seed === 42 && region.id === 'new_guinea' && kin) {
+          filled = '你把刚烤热的石块塞进' + kin + '坐的树皮垫下。';
         }
         if (state.usedContentTexts && filled) state.usedContentTexts[filled] = true;
         lines.push({ kind: 'warm', age: warmAge, text: filled, id: warm.id });
@@ -1548,6 +1632,19 @@
           : Math.min(Math.max(16, Math.floor(ageAtDeath * 0.4)), ageAtDeath - 2);
         midAge = Math.min(Math.max(midAge, 14), ageAtDeath - 2);
         var midChoice = pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: midAge, tags: life.tags }), used);
+        /* 种子 1900：中抉择钉死院门闩，结果要在 19／21 还能摸到 */
+        if (state.seed === 1900 && strongContinuity) {
+          midChoice = {
+            id: 's1900_mid_latch',
+            text: homeYard + '的门闩松了，夜里牛会顶开。',
+            options: [
+              { id: 'a', text: '你把新闩钉牢', consequence: '闩稳了，院门夜里不再响', tags: ['s1900_latch'] },
+              { id: 'b', text: '你用木楔先卡住旧闩', consequence: '楔子顶一夜，清晨还得换', tags: ['s1900_latch'] },
+              { id: 'c', text: '你夜里起来守门', consequence: '门没开，人却困了一夜', tags: ['s1900_latch'] }
+            ]
+          };
+          life._yardLatch = true;
+        }
         if (midChoice && midChoice.options && midChoice.options.length >= 2) {
           if (deferChoice) {
             life.openChoice = makeOpenChoice(midChoice, midAge, fill, birthYear);
@@ -1684,13 +1781,16 @@
       (life.regionId === 'europe_central' || life.regionId === 'europe_atlantic' || life.regionId === 'british_isles');
     var cont = { kinReturn: false, kinYard: false };
     var s1900Lines = life._s1900YardLines || null;
+    var s42Lines = life._s42GardenLines || null;
     var li;
     for (li = 0; li < late.length; li++) {
       var beat = late[li];
       var forcedLate = null;
-      /* 种子 1900：晚段密拍用牛棚院手写句（与 early 同一套） */
+      /* 种子 1900／42：晚段密拍手写句 */
       if (s1900Lines && beat.s1900 && s1900Lines[beat.age]) {
         forcedLate = s1900Lines[beat.age];
+      } else if (s42Lines && beat.s42 && s42Lines[beat.age]) {
+        forcedLate = s42Lines[beat.age];
       } else if (strongCont && homeYard && kin) {
         if ((beat.stage === 'adult' || beat.stage === 'family') && beat.age >= 19 && beat.age <= 26 && !cont.kinReturn) {
           cont.kinReturn = true;
@@ -1704,11 +1804,26 @@
       if (!forcedLate && state.seed === 1900 && beat.stage === 'festival' && homeYard && kin) {
         forcedLate = '你把热汤碗递给' + kin + '，自己靠在' + homeYard + '门框喝了半口。';
       }
+      /* 种子 42 节庆：鼓点绕圃，不串庙会（早段若已戴冠则换绕圃） */
+      if (!forcedLate && state.seed === 42 && life.regionId === 'new_guinea' && beat.stage === 'festival' && kin) {
+        forcedLate = '你跟着鼓点绕芋圃走一圈，' + kin + '在篱边拍掌。';
+      }
+      if (!forcedLate && state.seed === 42 && life.regionId === 'new_guinea' && beat.stage === 'family' && kin) {
+        forcedLate = '你把' + kin + '的早饭盛在叶垫上，自己蹲在垄边吃。';
+      }
+      if (!forcedLate && state.seed === 42 && life.regionId === 'new_guinea' && beat.stage === 'illness' && kin) {
+        forcedLate = kin + '递来苦叶汁，你抿一口，舌尖发苦。';
+      }
       if (forcedLate) {
         if (state.usedContentTexts) state.usedContentTexts[forcedLate] = true;
         if (ctxBase.runUsedText) ctxBase.runUsedText[forcedLate] = true;
+        var lateKind = 'adult';
+        if (beat.stage === 'family') lateKind = 'family';
+        else if (beat.stage === 'festival') lateKind = 'festival';
+        else if (beat.stage === 'illness') lateKind = 'illness';
+        else if (beat.stage === 'old') lateKind = 'old';
         life.lines.push({
-          kind: beat.stage === 'family' ? 'family' : (beat.stage === 'festival' ? 'festival' : 'adult'),
+          kind: lateKind,
           age: beat.age,
           text: forcedLate,
           continuity: true
@@ -1741,7 +1856,14 @@
     var warmAge = Math.min(Math.floor(ageAtDeath * 0.55), ageAtDeath - 1);
     var warm = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warmAge }), used);
     if (warm) {
-      life.lines.push({ kind: 'warm', age: warmAge, text: fill(warm.text, birthYear + warmAge), id: warm.id });
+      var warmTxt = fill(warm.text, birthYear + warmAge);
+      if ((state.seed === 1900 || state.seed === 42) && kin && /对方/.test(warmTxt)) {
+        warmTxt = warmTxt.split('对方').join(kin);
+      }
+      if (state.seed === 42 && life.regionId === 'new_guinea' && kin) {
+        warmTxt = '你把刚烤热的石块塞进' + kin + '坐的树皮垫下。';
+      }
+      life.lines.push({ kind: 'warm', age: warmAge, text: warmTxt, id: warm.id });
     }
     var besideAge = warmAge;
     var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
