@@ -239,7 +239,7 @@
   var LATE_MARK = /工牌|车间|铁路|眼镜|电话|报纸|电报|收音机|煤油灯|核酸|外卖|网吧|传呼/;
   var WORLD_ERA_GATES = [
     { minEra: 24, re: /美军机场|风电站|短视频|手机转账|手机支付|太阳能板|雷达站|卫星电话|卫星气象|集装箱|核试|淡化装置|淡化管|共享单车|电商店铺|摩托车洪流|移动信号塔|核酸|外卖骑手|网吧计时|传呼台|下岗潮|骑手把热汤/ },
-    { minEra: 23, maxEra: 26, re: /去殖民化|防空警报|复员军人|太平洋战场|捕捞配额|独立运动的传单/ },
+    { minEra: 23, maxEra: 24, re: /去殖民化|防空警报|复员军人|太平洋战场|捕捞配额|独立运动的传单/ },
     { minEra: 21, maxEra: 24, re: /油田井架|橡胶园|电报线|纺纱厂|铁路测量|铁路穿过|铁路站台|奎宁|种植园逃亡|华工把家信|苏伊士|难民营|磺胺|战壕里的通信兵|传教站药柜/ },
     { minEra: 19, maxEra: 23, re: /口岸翻译|识字班|殖民边地水车|测绘船靠岸|海岸堡垒外市集火药|传教士的赞美诗/ },
     { minEra: 18, re: /火塘边的人都停住/ }
@@ -264,16 +264,16 @@
   var INLAND_DRY = {
     east_africa_rift: 1, sahel: 1, southern_africa: 1, central_asia_steppe: 1,
     andes: 1, australia_arid: 1, europe_central: 1, iran_plateau: 1,
-    west_africa_forest: 1, sw_china_hills: 1, na_woodland: 1
+    west_africa_forest: 1, sw_china_hills: 1, na_woodland: 1, new_guinea: 1
   };
 
-  /* 地形串味：内陆落点不读礁盘潮池浅滩 */
+  /* 地形串味：内陆落点不读礁盘潮池浅滩／珊瑚网 */
   function terrainOk(item, ctx) {
     if (!item || !item.text) return true;
     var t = item.text;
     var zs = ctx.zones || [];
     var rid = ctx.regionId;
-    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒/.test(t)) {
+    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒|珊瑚|礁缘/.test(t)) {
       if (INLAND_DRY[rid]) return false;
       return zs.indexOf('pacific') >= 0 || zs.indexOf('oceania') >= 0 || zs.indexOf('se_asia') >= 0 ||
         rid === 'caribbean' || rid === 'madagascar' || rid === 'nile_valley' || rid === 'levant' ||
