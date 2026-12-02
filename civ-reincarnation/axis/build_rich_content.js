@@ -37,7 +37,7 @@ function asYouPeople(text) {
   if (!t) return null;
   if (!/你/.test(t)) return null;
   if (/你未必|你听说过|泥板上有|见于正史|通史/.test(t)) return null;
-  if (!/你把|你帮|你替|你蹲|你听|你跟|你给|你扶|你递|你拍|你数|你刮|你接|你让|你站|你用|你捏|你看见|你听见/.test(t)) {
+  if (!/你把|你帮|你替|你蹲|你听|你跟|你给|你扶|你递|你拍|你数|你刮|你接|你让|你站|你用|你捏|你看见|你听见|你伸手|你侧身|你低头|你抬手|你退半步/.test(t)) {
     return null;
   }
   return t + '。';
@@ -510,6 +510,13 @@ function peopleActClause(text) {
   return i >= 0 ? t.slice(i + 1).trim() : t;
 }
 
+function peopleVerbFamily(text) {
+  var act = peopleActClause(text);
+  if (/勒紧|索子勒进掌心/.test(act)) return 'FAM_勒紧掌心';
+  if (/糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act)) return 'FAM_糊住畦边';
+  return null;
+}
+
 function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
   var sid = seg.id;
   var era = idx; /* 0 early … 25 modern */
@@ -524,8 +531,11 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
     if (usedPeople[you]) return null;
     var act = peopleActClause(you);
     if (!act || usedPeopleActs[act]) return null;
+    var fam = peopleVerbFamily(you);
+    if (fam && usedPeopleActs[fam]) return null;
     usedPeople[you] = 1;
     usedPeopleActs[act] = 1;
+    if (fam) usedPeopleActs[fam] = 1;
     return you;
   }
 
@@ -760,9 +770,10 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
       srcP = ((peopleRegion && peopleRegion.mid) || {})[rid] || [];
       srcMeta = ((peopleRegionMeta && peopleRegionMeta.mid) || {})[rid] || [];
     }
+    if (people.length >= 70) return;
     var pi = srcP.length ? ((era * 3 + rix * 2) % srcP.length) : 0;
     var scanned = 0;
-    while (haveP < needP && scanned < srcP.length) {
+    while (haveP < needP && scanned < srcP.length && people.length < 70) {
       var rawP = srcP[pi];
       var metaP = srcMeta[pi] || null;
       /* meta 与正文对齐：按 text 回查 */

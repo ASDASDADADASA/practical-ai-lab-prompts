@@ -713,15 +713,36 @@ function peopleActOf(text) {
   var i = t.indexOf('，');
   return i >= 0 ? t.slice(i + 1).trim() : t;
 }
+/* 动词骨架：禁止「勒紧／索子勒进掌心」「糊住…畦边」作同一动作族；其余按去宾语骨架判重 */
+function peopleVerbPattern(text) {
+  var act = peopleActOf(text);
+  if (/勒紧|索子勒进掌心/.test(act)) return 'FAM_勒紧掌心';
+  if (/糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act)) return 'FAM_糊住畦边';
+  var skeleton = act
+    .replace(/对方身边的|替对方把|蹲下把|伸手把|侧身把|低头把|抬手把|退半步把|把/g, '#')
+    .replace(/[一-龥]{1,4}(?=托|挑|掰|扶|递|拍|盖|压|拨|抽|舀|擦|捂|夹|捻|刮|理|塞|叠|卷|扇|拧|垫|吹|掐|扣|灌|扫|晾|折|按|罩|剔|搓|掖|挪|焐|抖|提|推|拉|送|迎|拦|避|贴|靠|捧|端|抬|勒|糊)/, '#OBJ#');
+  var m = skeleton.match(/([托挑掰扶递拍盖压拨抽舀擦捂夹捻刮理塞叠卷扇拧垫吹掐扣灌扫晾折按罩剔搓掖挪焐抖提推拉送迎拦避贴靠捧端抬勒糊][一-龥]{0,3})/);
+  var verb = m ? m[1] : act.slice(0, 6);
+  return verb + '::' + skeleton.replace(/#OBJ#/g, '#').replace(/[一-龥]{2,6}/g, function (w) {
+    if (/好|妥|稳|开|过|净|起|让|热|手还热/.test(w)) return w;
+    return '#';
+  });
+}
 var guiPeopleBySeed = {};
 var guiActsBySeed = {};
+var guiVerbsBySeed = {};
 var guiPeoplePlaceFail = null;
 var guiPeopleCrumbFail = null;
 var guiPeopleLivFail = null;
+var guiPeopleFamilyFail = null;
+var guiPeopleVerbDup = null;
 var PEOPLE_CRUMB_RE = /——|肩头的布还潮着|腕上被绳勒出一道浅印|掌心还留着对方袖口的潮气|下一班的人已经站到你背后/;
 var PEOPLE_PLACE_BAN = [
   { re: /纱丽染坊/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, amazon_basin: 1, europe_central: 1 } },
-  { re: /雨湿站台/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, australia_arid: 1, amazon_basin: 1, indus: 1 } },
+  { re: /雨湿站台|车站雨棚|车站/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, australia_arid: 1, amazon_basin: 1, indus: 1 } },
+  { re: /矿井口|矿井/, bad: { australia_arid: 1, tasmania: 1, arctic_coast: 1, pacific_islands: 1, caribbean: 1 } },
+  { re: /稻捆|稻田|稻苗/, bad: { levant: 1, anatolia: 1, iran_plateau: 1, mesopotamia: 1, europe_atlantic: 1, europe_central: 1, british_isles: 1, aegean: 1, central_asia_steppe: 1, australia_arid: 1, arctic_coast: 1 } },
+  { re: /鱼线|网坠|渔篓|晒鱼/, bad: { central_asia_steppe: 1, australia_arid: 1, sahel: 1, iran_plateau: 1 } },
   { re: /梯田渠闸|薯窖石板|驼羊栓桩/, bad: { amazon_basin: 1, caribbean: 1, na_woodland: 1, arctic_coast: 1 } },
   { re: /高地园篱|芋田水口|蕉叶棚下|猪栏栅外|块茎窖|槟榔摊/, bad: { tasmania: 1, australia_arid: 1, arctic_coast: 1, europe_central: 1 } },
   { re: /环礁淡水罐|潟湖浅滩|舷外支架/, bad: { new_guinea: 1, australia_arid: 1, arctic_coast: 1, andes: 1 } },
@@ -731,7 +752,7 @@ var PEOPLE_PLACE_BAN = [
 ];
 /* 动作须贴生计：渔猎句不得出现在纯农耕人生等 */
 var PEOPLE_ACT_LIV_BAN = [
-  { re: /渔网|网坠|舷边|潮线|独木舟|礁盘|晒鱼|渔火/, need: { fish: 1, island: 1 } },
+  { re: /渔网|网坠|舷边|潮线|独木舟|礁盘|晒鱼|渔火|鱼线/, need: { fish: 1, island: 1 } },
   { re: /犁田|麦捆|扬起的.*壳|守仓|谷种/, need: { farm: 1 } },
   { re: /挤.*木桶|拢回绳圈|蹄里|牧|鞍毯|羔抱回栏/, need: { herd: 1 } },
   { re: /渠口的水闸|菜苗|薯种|园篱|守园/, need: { garden: 1, farm: 1 } },
@@ -741,6 +762,7 @@ GUI_PEOPLE_SEEDS.forEach(function (p) {
   var st = Eng.createState({ seed: p.seed, startYear: p.start });
   var bag = Object.create(null);
   var acts = Object.create(null);
+  var verbs = Object.create(null);
   var g = 0;
   while (!st.ended && g < 120) {
     var life = Eng.nextLife(st, { deferChoice: true });
@@ -756,6 +778,14 @@ GUI_PEOPLE_SEEDS.forEach(function (p) {
       bag[ln.text] = { region: life.regionLabel, liv: lifeLivs[0] || '' };
       var act = peopleActOf(ln.text);
       acts[act] = ln.text;
+      var vp = peopleVerbPattern(ln.text);
+      if (verbs[vp] && !guiPeopleVerbDup) {
+        guiPeopleVerbDup = p.id + ' 同动词骨架「' + vp + '」←「' + verbs[vp] + '」∩「' + ln.text + '」';
+      }
+      verbs[vp] = ln.text;
+      if (!guiPeopleFamilyFail && (/勒紧|索子勒进掌心/.test(act) || /糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act))) {
+        guiPeopleFamilyFail = p.id + ' 禁用族「' + act + '」';
+      }
       if (!guiPeopleCrumbFail && PEOPLE_CRUMB_RE.test(ln.text)) {
         guiPeopleCrumbFail = p.id + '「' + ln.text + '」';
       }
@@ -787,10 +817,22 @@ GUI_PEOPLE_SEEDS.forEach(function (p) {
   }
   guiPeopleBySeed[p.id] = bag;
   guiActsBySeed[p.id] = acts;
+  guiVerbsBySeed[p.id] = verbs;
 });
 var guiPeopleShared = null;
 var guiActShared = null;
+var guiVerbShared = null;
+var guiFamilyShared = null;
 var guiIds = Object.keys(guiPeopleBySeed);
+var famCounts = { le: [], hu: [] };
+guiIds.forEach(function (id) {
+  Object.keys(guiActsBySeed[id]).forEach(function (act) {
+    if (/勒紧|索子勒进掌心/.test(act)) famCounts.le.push(id + '「' + act + '」');
+    if (/糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act)) famCounts.hu.push(id + '「' + act + '」');
+  });
+});
+if (famCounts.le.length >= 2) guiFamilyShared = '勒紧族×' + famCounts.le.length + ' ' + famCounts.le.slice(0, 3).join('；');
+if (!guiFamilyShared && famCounts.hu.length >= 2) guiFamilyShared = '糊住畦边族×' + famCounts.hu.length + ' ' + famCounts.hu.slice(0, 3).join('；');
 for (var gi = 0; gi < guiIds.length; gi++) {
   for (var gj = gi + 1; gj < guiIds.length; gj++) {
     var textsA = Object.keys(guiPeopleBySeed[guiIds[gi]]);
@@ -809,6 +851,14 @@ for (var gi = 0; gi < guiIds.length; gi++) {
         guiActShared = guiIds[gi] + '∩' + guiIds[gj] + ' ACT「' + actsA[ak] + '」';
       }
     }
+    var verbsA = Object.keys(guiVerbsBySeed[guiIds[gi]]);
+    var verbB = Object.create(null);
+    Object.keys(guiVerbsBySeed[guiIds[gj]]).forEach(function (t) { verbB[t] = 1; });
+    for (var vk = 0; vk < verbsA.length && !guiVerbShared; vk++) {
+      if (verbB[verbsA[vk]]) {
+        guiVerbShared = guiIds[gi] + '∩' + guiIds[gj] + ' VERB「' + verbsA[vk] + '」';
+      }
+    }
   }
 }
 info('GUI三开局人句 ' + guiIds.map(function (id) {
@@ -824,6 +874,14 @@ if (guiPeoplePlaceFail) fail('GUI三开局 [人] 地名与落点不符：' + gui
 else ok('GUI三开局 [人] 地名贴合落点');
 if (guiPeopleLivFail) fail('GUI三开局 [人] 动作与生计不符：' + guiPeopleLivFail);
 else ok('GUI三开局 [人] 动作贴合生计');
+if (guiPeopleFamilyFail) fail('GUI三开局 [人] 仍含禁用动作族：' + guiPeopleFamilyFail);
+else ok('GUI三开局 [人] 无勒紧／糊住畦边禁用族');
+if (guiFamilyShared) fail('GUI三开局 [人] 跨种子共享禁用族：' + guiFamilyShared);
+else ok('GUI三开局 [人] 跨种子无勒紧／糊住畦边共享');
+if (guiPeopleVerbDup) fail('GUI三开局 [人] 同种子动词骨架撞车：' + guiPeopleVerbDup);
+else ok('GUI三开局 [人] 同种子动词骨架互异');
+if (guiVerbShared) fail('GUI三开局 [人] 跨种子动词骨架撞车：' + guiVerbShared);
+else ok('GUI三开局 [人] 跨种子动词骨架互异');
 
 /* 中局序列化：刷新后抉择队列与世数仍在 */
 var stS = Eng.createState({ seed: 42 });
