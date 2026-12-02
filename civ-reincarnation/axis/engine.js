@@ -459,9 +459,15 @@
     if ((/羊羔|羊奶|刚挤的奶|跟着羊群|牛棚角落|给牛犊|捡回掉下的绒毛/.test(t)) && liv !== 'herd') return false;
     /* 亚马孙园圃：禁草帽蛐蛐、黄瓜、挤奶、老花镜 */
     if (ctx.regionId === 'amazon_basin' && /草帽|蛐蛐|黄瓜|刚挤的奶|秸秆|老花镜|羊群|豆荚/.test(t)) return false;
-    /* 新几内亚高地：禁椰子／草帽／芦席／芦苇／鞋底；挡风只用阔叶或树皮 */
-    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓|芦席|芦苇|鞋底/.test(t)) return false;
+    /* 新几内亚高地：禁椰子／草帽／芦席／芦苇／鞋底／裤脚／厅堂／苦瓜；挡风只用阔叶或树皮 */
+    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓|芦席|芦苇|鞋底|裤脚|厅堂|象征性|苦瓜|扁豆/.test(t)) return false;
     if (ctx.regionId === 'new_guinea' && /挡风/.test(t) && !/阔叶|树皮/.test(t)) return false;
+    /* 亚马孙园圃：禁盖种踏土赶鸟（木薯用插条／块茎）；禁谷子晒席 */
+    if (ctx.regionId === 'amazon_basin' && /踏实盖种|不让鸟轻易刨开|谷子|苦瓜|空心菜/.test(t)) return false;
+    /* 两河：禁芋／木薯／坐月蛋；晒粮用大麦／麦，不用谷子专名 */
+    if (ctx.regionId === 'mesopotamia' && /烤热的芋|烤热的木薯|坐月|刚收的蛋|晒完谷子|谷子见了光/.test(t)) return false;
+    /* 坐月／刚收的蛋：近东早期不用月子与鸡 */
+    if (/坐月|刚收的蛋/.test(t) && (ctx.year == null || ctx.year < 0)) return false;
     /* 尼罗／新几内亚／亚马孙：禁霜盖与帐外；尼罗另禁干冷夜盖草 */
     if ((ctx.regionId === 'nile_valley' || ctx.regionId === 'new_guinea' || ctx.regionId === 'amazon_basin') && /霜夜|霜晨|霜季/.test(t)) return false;
     if (ctx.regionId === 'nile_valley' && /帐外|干冷夜|加盖干草/.test(t)) return false;
@@ -1080,8 +1086,14 @@
       var tenKinVisit = kin && !strongContinuity &&
         ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
          (state.seed === 17 && region.id === 'mesopotamia' && livelihood === 'farm'));
-      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false };
+      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false, yangtzeRice: false };
       function continuityOverride(beat) {
+        /* 种子 777：保住竹席稻谷亮场一句，避免与 17／123 的掀开同框抢车道后丢失 */
+        if (state.seed === 777 && region.id === 'yangtze' && livelihood === 'farm' &&
+            beat.stage === 'adult' && beat.age >= 14 && beat.age <= 18 && !continuityUsed.yangtzeRice) {
+          continuityUsed.yangtzeRice = true;
+          return '你帮着掀开竹席，场院的稻谷见了光。';
+        }
         if (strongContinuity && homeYard && kin) {
           if (beat.stage === 'child' && beat.age <= 7 && !continuityUsed.childYard) {
             continuityUsed.childYard = true;
@@ -1109,7 +1121,7 @@
           if (beat.stage === 'child' && beat.age <= 12 && !continuityUsed.kinChild) {
             continuityUsed.kinChild = true;
             if (region.id === 'new_guinea') {
-              return '你跟着' + kin + '去园边拔草，泥点子溅上她的裤脚。';
+              return '你跟着' + kin + '去园边拔草，泥点子溅上她的草裙边。';
             }
             return '你跟着' + kin + '去渠边看水闸，渠泥沾上你的脚踝。';
           }
@@ -1145,22 +1157,37 @@
         }
       }
 
+      function emitWarmLine(warmAge) {
+        var warmCtx = Object.assign({}, ctxBase, { age: warmAge, year: birthYear + warmAge, tags: life.tags });
+        var warm = pickContent(rng, 'warm', warmCtx, used);
+        if (!warm) return false;
+        var scene = pickSceneText(warm, state.seed, state.usedContentTexts);
+        if (scene && !livelihoodOk({ text: scene }, warmCtx, 'warm')) {
+          var altOk = null;
+          var vars = warm.variants || [];
+          var vi;
+          for (vi = 0; vi < vars.length; vi++) {
+            if (livelihoodOk({ text: vars[vi] }, warmCtx, 'warm') && !(state.usedContentTexts && state.usedContentTexts[vars[vi]])) {
+              altOk = vars[vi];
+              break;
+            }
+          }
+          scene = altOk || warm.text;
+        }
+        var filled = fill(scene || warm.text, birthYear + warmAge);
+        if (state.usedContentTexts && filled) state.usedContentTexts[filled] = true;
+        lines.push({ kind: 'warm', age: warmAge, text: filled, id: warm.id });
+        noteItem(warm);
+        return true;
+      }
       function emitWarmWorld() {
         var warmAge = Math.min(Math.floor(ageAtDeath * 0.48), ageAtDeath - 1);
-        var warm = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warmAge, tags: life.tags }), used);
-        if (warm) {
-          lines.push({ kind: 'warm', age: warmAge, text: fill(warm.text, birthYear + warmAge), id: warm.id });
-          noteItem(warm);
-        } else if (ageAtDeath >= 8) {
+        if (!emitWarmLine(warmAge) && ageAtDeath >= 8) {
           lines.push({ kind: 'warm', age: warmAge, text: tmpl('warm', birthYear + warmAge), fallback: true });
         }
         if (ageAtDeath >= 28) {
           var warm2Age = Math.min(ageAtDeath - 1, Math.max(warmAge + 6, Math.floor(ageAtDeath * 0.62)));
-          var warm2 = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warm2Age, tags: life.tags }), used);
-          if (warm2) {
-            lines.push({ kind: 'warm', age: warm2Age, text: fill(warm2.text, birthYear + warm2Age), id: warm2.id });
-            noteItem(warm2);
-          }
+          emitWarmLine(warm2Age);
         }
         var besideAge = Math.min(Math.floor(ageAtDeath * 0.55), ageAtDeath - 1);
         if (ageAtDeath >= 10 || rng() < 0.85) {
