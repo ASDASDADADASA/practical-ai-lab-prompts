@@ -702,6 +702,53 @@ if (tenWorlds.some(function (w) { return /你听见河谷那边有人争水|你�
   ok('十种子世界句无听闻字幕腔');
 }
 
+/* GUI 三开局：seed 42 / 17 / 1900 的 [人] 句不得互抄同一句 */
+var GUI_PEOPLE_SEEDS = [
+  { id: 'G42', seed: 42 },
+  { id: 'G17', seed: 17 },
+  { id: 'G1900', seed: 1900, start: 1900 }
+];
+var guiPeopleBySeed = {};
+GUI_PEOPLE_SEEDS.forEach(function (p) {
+  var st = Eng.createState({ seed: p.seed, startYear: p.start });
+  var bag = Object.create(null);
+  var g = 0;
+  while (!st.ended && g < 120) {
+    var life = Eng.nextLife(st, { deferChoice: true });
+    if (!life) break;
+    var qq = 0;
+    while (life.openChoice && !life.complete && qq < 10) {
+      Eng.resolveChoice(st, life.openChoice.options[0].id);
+      qq++;
+    }
+    (life.lines || []).forEach(function (ln) {
+      if (ln.kind === 'people' && ln.text) bag[ln.text] = 1;
+    });
+    g++;
+  }
+  guiPeopleBySeed[p.id] = Object.keys(bag);
+});
+var guiPeopleShared = null;
+var guiIds = Object.keys(guiPeopleBySeed);
+for (var gi = 0; gi < guiIds.length && !guiPeopleShared; gi++) {
+  for (var gj = gi + 1; gj < guiIds.length && !guiPeopleShared; gj++) {
+    var a = guiPeopleBySeed[guiIds[gi]];
+    var bSet = Object.create(null);
+    guiPeopleBySeed[guiIds[gj]].forEach(function (t) { bSet[t] = 1; });
+    for (var gk = 0; gk < a.length; gk++) {
+      if (bSet[a[gk]]) {
+        guiPeopleShared = guiIds[gi] + '∩' + guiIds[gj] + '「' + a[gk] + '」';
+        break;
+      }
+    }
+  }
+}
+info('GUI三开局人句 ' + guiIds.map(function (id) {
+  return id + '=' + guiPeopleBySeed[id].length;
+}).join(' '));
+if (guiPeopleShared) fail('GUI三开局 [人] 句撞车：' + guiPeopleShared);
+else ok('GUI三开局 42/17/1900 [人] 句互不重复');
+
 /* 中局序列化：刷新后抉择队列与世数仍在 */
 var stS = Eng.createState({ seed: 42 });
 var lifeS = Eng.nextLife(stS, { deferChoice: true });

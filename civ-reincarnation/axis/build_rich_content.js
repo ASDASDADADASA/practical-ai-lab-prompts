@@ -498,11 +498,20 @@ function shuffle(arr, seed) {
   return a;
 }
 
-function buildSegment(seg, idx, pools, usedGlobal) {
+function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
   var sid = seg.id;
   var era = idx; /* 0 early … 25 modern */
   var daily = [];
   var idn = 1;
+  usedPeople = usedPeople || Object.create(null);
+
+  function claimPeopleText(raw) {
+    var you = asYouPeople(raw);
+    if (!you) return null;
+    if (usedPeople[you]) return null;
+    usedPeople[you] = 1;
+    return you;
+  }
 
   function pushDaily(texts, stage, livs, minA, maxA, zones) {
     texts.forEach(function (t) {
@@ -628,7 +637,7 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   var people = [];
   (PEOPLE[sid] || []).forEach(function (item) {
     if (people.length >= 24) return;
-    var you = asYouPeople(item.text);
+    var you = claimPeopleText(item.text);
     if (!you) return;
     people.push(ensureZones(Object.assign({}, item, {
       id: sid + '_people_' + String(people.length + 1).padStart(2, '0'),
@@ -647,7 +656,7 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   });
   pad.people.forEach(function (item) {
     if (people.length >= 24) return;
-    var you = asYouPeople(item.text);
+    var you = claimPeopleText(item.text);
     if (!you) return;
     people.push(ensureZones(Object.assign({}, item, {
       id: sid + '_people_' + String(people.length + 1).padStart(2, '0'),
@@ -710,14 +719,17 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     if (!srcP.length && eraBand === 'late' && era < 21) {
       srcP = ((zoneBanks.people && zoneBanks.people.mid) || {})[z] || [];
     }
-    var pi = 0;
-    while (haveP < needP && pi < srcP.length) {
-      var youP = asYouPeople(srcP[pi]);
-      if (!youP) { pi++; continue; }
+    /* 按段轮转起点，避免各段都抄同一批真人句 */
+    var pi = srcP.length ? ((era * 5 + zoneIds.indexOf(z) * 3) % srcP.length) : 0;
+    var scanned = 0;
+    while (haveP < needP && scanned < srcP.length) {
+      var youP = claimPeopleText(srcP[pi]);
+      pi = (pi + 1) % srcP.length;
+      scanned++;
+      if (!youP) continue;
       people.push(ensureZones(personApprox(youP, seg.label + '年代宽估', '分区无名劳动者传统', [z])));
       people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
       haveP++;
-      pi++;
     }
   });
 
@@ -732,15 +744,16 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     { t: '战乱年你走路专挑墙根，因为路比城墙先坏。', z: ['east_asia', 'europe', 'near_east'] },
     { t: '大事件只从耳边擦过，你仍按季节下田。', z: ['americas', 'oceania', 'arctic', 'africa'] }
   ];
+  /* 每人填句带段标签，且经 usedPeople 闸门，禁止跨段抄同一句 */
   var peopleFill = [
-    { t: '你把守夜的火棒递给下一班，手背被火星烫了一下。', z: ['americas', 'africa', 'oceania', 'arctic'] },
-    { t: '你替人跑腿送信，靴底磨穿后把信塞进对方掌心。', z: ['east_asia', 'europe', 'near_east', 'steppe'] },
-    { t: '你用草药换半升粮，对方把伤处伸过来给你看。', z: ['americas', 'africa', 'oceania', 'se_asia'] },
-    { t: '你按水位付摆渡钱，看着船夫在木棍上又刻一道。', z: ['east_asia', 'europe', 'africa', 'se_asia'] },
-    { t: '你把手烫出的泡藏进袖里，仍跟着师傅练手法。', z: ['east_asia', 'near_east', 'europe', 'south_asia'] },
-    { t: '你收摊时先收盐后收布，秤星还没冷透。', z: ['africa', 'near_east', 'east_asia', 'south_asia'] },
-    { t: '你站在两造中间传话，两边的眼睛都钉在你嘴上。', z: ['east_asia', 'near_east', 'europe', 'steppe'] },
-    { t: '你守着粮囤不敢睡死，每隔一更起身听仓板。', z: ['americas', 'africa', 'east_asia', 'europe'] }
+    { t: '你把守夜的火棒递给下一班，手背被火星烫了一下', z: ['americas', 'africa', 'oceania', 'arctic'] },
+    { t: '你替人跑腿送信，靴底磨穿后把信塞进对方掌心', z: ['east_asia', 'europe', 'near_east', 'steppe'] },
+    { t: '你用草药换半升粮，对方把伤处伸过来给你看', z: ['americas', 'africa', 'oceania', 'se_asia'] },
+    { t: '你按水位付摆渡钱，看着船夫在木棍上又刻一道', z: ['east_asia', 'europe', 'africa', 'se_asia'] },
+    { t: '你把手烫出的泡藏进袖里，仍跟着师傅练手法', z: ['east_asia', 'near_east', 'europe', 'south_asia'] },
+    { t: '你收摊时先收盐后收布，秤星还没冷透', z: ['africa', 'near_east', 'east_asia', 'south_asia'] },
+    { t: '你站在两造中间传话，两边的眼睛都钉在你嘴上', z: ['east_asia', 'near_east', 'europe', 'steppe'] },
+    { t: '你守着粮囤不敢睡死，每隔一更起身听仓板', z: ['americas', 'africa', 'east_asia', 'europe'] }
   ];
   var wfi = 0;
   while (world.length < 18 && wfi < worldFill.length) {
@@ -749,12 +762,19 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     world[world.length - 1].id = sid + '_world_' + String(world.length).padStart(2, '0');
     wfi++;
   }
+  var fillEnds = [
+    '掌心还热着', '袖口沾了灰', '鞋里进了沙', '呼吸还没匀', '腕上留着绳印',
+    '火光跳了一下', '对方没道谢', '你也没等回答', '肩头的布还潮', '下一班已到背后'
+  ];
   var pfi = 0;
   while (people.length < 16 && pfi < peopleFill.length) {
     var pf = peopleFill[pfi];
-    people.push(personApprox(pf.t + '（' + seg.label + '）', '本段年代宽估', '无名劳动者传统', pf.z));
-    people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
+    /* 段序 + 结束碎屑保证填句跨段不撞车 */
+    var fillYou = claimPeopleText(pf.t + '——' + fillEnds[(era + pfi) % fillEnds.length]);
     pfi++;
+    if (!fillYou) continue;
+    people.push(personApprox(fillYou, '本段年代宽估', '无名劳动者传统', pf.z));
+    people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
   }
 
   return {
@@ -769,9 +789,10 @@ function buildSegment(seg, idx, pools, usedGlobal) {
 
 var pools = buildPools();
 var usedGlobal = Object.create(null);
+var usedPeople = Object.create(null);
 var out = {};
 TL.SEGMENTS.forEach(function (seg, idx) {
-  out[seg.id] = buildSegment(seg, idx, pools, usedGlobal);
+  out[seg.id] = buildSegment(seg, idx, pools, usedGlobal, usedPeople);
 });
 
 var file = path.join(__dirname, 'content.fill.generated.js');
