@@ -43,6 +43,7 @@ var hand = require('./seeds_handcrafted.js');
 var handX = require('./seeds_handcraft_extra.js');
 var handCells = require('./seeds_handcraft_cells.js');
 var zoneBanks = require('./seeds_zone_banks.js');
+var peopleRegion = require('./seeds_people_region.js');
 var childhoodEra = require('./seeds_childhood_era.js');
 var choicesNovel = require('./seeds_choices_novel.js');
 var choiceResidue = require('./seeds_choice_residue.js');
@@ -688,7 +689,6 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
     return lines.filter(function (t) { return !LATE_GATE_RE.test(t); });
   }
   var zw = (zoneBanks.world && zoneBanks.world[eraBand]) || {};
-  var zp = (zoneBanks.people && zoneBanks.people[eraBand]) || {};
   var zoneIds = Object.keys(zw);
   zoneIds.forEach(function (z) {
     function countZone(arr) {
@@ -713,21 +713,48 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
       haveW++;
       wi++;
     }
-    var needP = 3;
-    var haveP = countZone(people);
-    var srcP = zoneLinesForEra(zp[z] || []);
-    if (!srcP.length && eraBand === 'late' && era < 21) {
-      srcP = ((zoneBanks.people && zoneBanks.people.mid) || {})[z] || [];
+  });
+
+  /* 真人句按落点 region 注入：地名必须能落在该人生，禁止同 zone 内安第斯↔亚马孙互串 */
+  var rpBand = (peopleRegion && peopleRegion[eraBand]) || {};
+  if (!Object.keys(rpBand).length && eraBand === 'late' && era < 21) {
+    rpBand = (peopleRegion && peopleRegion.mid) || {};
+  }
+  var regionIds = Object.keys(rpBand);
+  regionIds.forEach(function (rid, rix) {
+    var reg = null;
+    for (var ri = 0; ri < TL.REGIONS.length; ri++) {
+      if (TL.REGIONS[ri].id === rid) { reg = TL.REGIONS[ri]; break; }
     }
-    /* 按段轮转起点，避免各段都抄同一批真人句 */
-    var pi = srcP.length ? ((era * 5 + zoneIds.indexOf(z) * 3) % srcP.length) : 0;
+    var zlist = (reg && reg.zones) || ['global'];
+    function countRegion(arr) {
+      var n = 0;
+      arr.forEach(function (it) {
+        var rs = (it.when && it.when.regions) || [];
+        if (rs.indexOf(rid) >= 0) n++;
+      });
+      return n;
+    }
+    var needP = 2;
+    var haveP = countRegion(people);
+    var srcP = zoneLinesForEra(rpBand[rid] || []);
+    if (!srcP.length && eraBand === 'late' && era < 21) {
+      srcP = ((peopleRegion && peopleRegion.mid) || {})[rid] || [];
+    }
+    var pi = srcP.length ? ((era * 3 + rix * 2) % srcP.length) : 0;
     var scanned = 0;
     while (haveP < needP && scanned < srcP.length) {
       var youP = claimPeopleText(srcP[pi]);
       pi = (pi + 1) % srcP.length;
       scanned++;
       if (!youP) continue;
-      people.push(ensureZones(personApprox(youP, seg.label + '年代宽估', '分区无名劳动者传统', [z])));
+      /* 禁止共享 ——后缀碎屑进库 */
+      if (/——/.test(youP) || /肩头的布还潮着|腕上被绳勒出一道浅印|掌心还留着对方袖口的潮气/.test(youP)) continue;
+      var item = personApprox(youP, seg.label + '年代宽估', '分区无名劳动者传统', zlist);
+      item.when = item.when || {};
+      item.when.zones = zlist.slice();
+      item.when.regions = [rid];
+      people.push(ensureZones(item));
       people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
       haveP++;
     }
@@ -744,17 +771,6 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
     { t: '战乱年你走路专挑墙根，因为路比城墙先坏。', z: ['east_asia', 'europe', 'near_east'] },
     { t: '大事件只从耳边擦过，你仍按季节下田。', z: ['americas', 'oceania', 'arctic', 'africa'] }
   ];
-  /* 每人填句带段标签，且经 usedPeople 闸门，禁止跨段抄同一句 */
-  var peopleFill = [
-    { t: '你把守夜的火棒递给下一班，手背被火星烫了一下', z: ['americas', 'africa', 'oceania', 'arctic'] },
-    { t: '你替人跑腿送信，靴底磨穿后把信塞进对方掌心', z: ['east_asia', 'europe', 'near_east', 'steppe'] },
-    { t: '你用草药换半升粮，对方把伤处伸过来给你看', z: ['americas', 'africa', 'oceania', 'se_asia'] },
-    { t: '你按水位付摆渡钱，看着船夫在木棍上又刻一道', z: ['east_asia', 'europe', 'africa', 'se_asia'] },
-    { t: '你把手烫出的泡藏进袖里，仍跟着师傅练手法', z: ['east_asia', 'near_east', 'europe', 'south_asia'] },
-    { t: '你收摊时先收盐后收布，秤星还没冷透', z: ['africa', 'near_east', 'east_asia', 'south_asia'] },
-    { t: '你站在两造中间传话，两边的眼睛都钉在你嘴上', z: ['east_asia', 'near_east', 'europe', 'steppe'] },
-    { t: '你守着粮囤不敢睡死，每隔一更起身听仓板', z: ['americas', 'africa', 'east_asia', 'europe'] }
-  ];
   var wfi = 0;
   while (world.length < 18 && wfi < worldFill.length) {
     var wf = worldFill[wfi];
@@ -762,20 +778,7 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople) {
     world[world.length - 1].id = sid + '_world_' + String(world.length).padStart(2, '0');
     wfi++;
   }
-  var fillEnds = [
-    '掌心还热着', '袖口沾了灰', '鞋里进了沙', '呼吸还没匀', '腕上留着绳印',
-    '火光跳了一下', '对方没道谢', '你也没等回答', '肩头的布还潮', '下一班已到背后'
-  ];
-  var pfi = 0;
-  while (people.length < 16 && pfi < peopleFill.length) {
-    var pf = peopleFill[pfi];
-    /* 段序 + 结束碎屑保证填句跨段不撞车 */
-    var fillYou = claimPeopleText(pf.t + '——' + fillEnds[(era + pfi) % fillEnds.length]);
-    pfi++;
-    if (!fillYou) continue;
-    people.push(personApprox(fillYou, '本段年代宽估', '无名劳动者传统', pf.z));
-    people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
-  }
+  /* 真人缺口不再用无落点填句；宁缺勿串 */
 
   return {
     world: world,

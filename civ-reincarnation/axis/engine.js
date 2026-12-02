@@ -262,28 +262,37 @@
     return true;
   }
 
-  /* 正文地名锚点：同大区也不互串（日本≠黄河，安第斯≠中部美洲） */
+  /* 正文地名锚点：同大区也不互串（日本≠黄河，安第斯≠中部美洲）；真人句落点碎屑同闸 */
   var PLACE_MARKERS = [
-    { re: /黄河|周室|甲骨|汴河|临安|景德镇|乾隆|清高宗|清朝入关|清史稿|鸦片战争|太平天国|辛亥革命|中华人民共和国|改革开放|十一届三中全会|筹办夷务|临时政府公报|孔子|秦始皇|汉武帝|司马迁|东汉|三国|晋室|武德|贞观|安史|藩镇|运河纤夫|驿路|科举|长安|扫盲班|下岗潮|传呼机|网吧|核酸|外卖骑手/, regions: { yellow_river: 1, yangtze: 1, sw_china_hills: 1 } },
-    { re: /日本列岛|绳文|鎌倉|江户|奈良|明治维新/, regions: { japan_arch: 1 } },
+    { re: /黄河|周室|甲骨|汴河|临安|景德镇|乾隆|清高宗|清朝入关|清史稿|鸦片战争|太平天国|辛亥革命|中华人民共和国|改革开放|十一届三中全会|筹办夷务|临时政府公报|孔子|秦始皇|汉武帝|司马迁|东汉|三国|晋室|武德|贞观|安史|藩镇|运河纤夫|驿路|科举|长安|扫盲班|下岗潮|传呼机|网吧|核酸|外卖骑手|漕船缆旁|纸浆槽|桑园垄间|纱厂门外|渠闸机房/, regions: { yellow_river: 1, yangtze: 1, sw_china_hills: 1 } },
+    { re: /日本列岛|绳文|鎌倉|江户|奈良|明治维新|神社石阶|绳纹火塘|驿路松影/, regions: { japan_arch: 1 } },
     { re: /朝鲜半岛|高丽|新罗/, regions: { korea_pen: 1 } },
-    { re: /安第斯/, regions: { andes: 1 } },
-    { re: /中部美洲|玛雅|玉米仓/, regions: { mesoamerica: 1 } },
-    { re: /亚马孙/, regions: { amazon_basin: 1 } },
-    { re: /北美林地/, regions: { na_woodland: 1 } },
+    { re: /安第斯|梯田渠闸|薯窖石板|驼羊栓桩|高原霜草|渠埂霜印|晒肉架/, regions: { andes: 1 } },
+    { re: /中部美洲|玛雅|玉米仓|玉米穗架|黑曜石作坊|烟火祭台|咖啡园小路/, regions: { mesoamerica: 1 } },
+    { re: /亚马孙|河曲淤泥|黑水河汊|棕榈叶棚|吊床绳|橡胶树切口/, regions: { amazon_basin: 1 } },
+    { re: /北美林地|枫林火塘|长屋廊柱/, regions: { na_woodland: 1 } },
     { re: /拉丁美洲/, regions: { andes: 1, mesoamerica: 1, amazon_basin: 1, caribbean: 1 } },
-    { re: /加勒比/, regions: { caribbean: 1 } },
-    { re: /两河|楔形|巴格达/, regions: { mesopotamia: 1, anatolia: 1, levant: 1 } },
-    { re: /尼罗/, regions: { nile_valley: 1 } },
-    { re: /印度河/, regions: { indus: 1 } },
-    { re: /爱琴|希腊城邦/, regions: { aegean: 1 } },
-    { re: /马达加斯加/, regions: { madagascar: 1 } },
-    { re: /塔斯马尼亚/, regions: { tasmania: 1 } },
-    { re: /新几内亚/, regions: { new_guinea: 1 } },
-    { re: /澳大利亚干旱/, regions: { australia_arid: 1 } },
-    { re: /萨赫勒/, regions: { sahel: 1 } },
-    { re: /西非森林/, regions: { west_africa_forest: 1 } },
-    { re: /东非裂谷/, regions: { east_africa_rift: 1 } }
+    { re: /加勒比|蔗田垄沟|蔗糖厂|潮退礁坪|珊瑚岸火塘/, regions: { caribbean: 1 } },
+    { re: /两河|楔形|巴格达|砖窑烟里|芦苇荡边/, regions: { mesopotamia: 1 } },
+    { re: /尼罗|水车阴影|枣椰园|灌溉机泵/, regions: { nile_valley: 1 } },
+    { re: /印度河|纱丽染坊|砖坯堆旁|棉厂门外/, regions: { indus: 1 } },
+    { re: /爱琴|希腊城邦|橄榄油坊|卵石海滩/, regions: { aegean: 1 } },
+    { re: /马达加斯加|香草园垄间/, regions: { madagascar: 1 } },
+    { re: /塔斯马尼亚|壳丘坡下|湿冷林缘|雨雾草坡|潮线卵石滩/, regions: { tasmania: 1 } },
+    { re: /新几内亚|高地园篱|芋田水口|蕉叶棚下|猪栏栅外|块茎窖口|村落鼓房|槟榔摊旁/, regions: { new_guinea: 1 } },
+    { re: /澳大利亚干旱|棘丛火塘|刺槐影下|红土丘背风|水洞泥印/, regions: { australia_arid: 1 } },
+    { re: /萨赫勒|骆驼卧处|盐壳地上|椰枣影里/, regions: { sahel: 1 } },
+    { re: /西非森林|河马塘岸|棕榈油坊|可可园垄间/, regions: { west_africa_forest: 1 } },
+    { re: /东非裂谷|裂谷湖岸|火山岩阴影/, regions: { east_africa_rift: 1 } },
+    { re: /北极|雪窝边|冰孔旁|兽皮棚口|潮汐冰缝|雪墙根下|兽脂灯影|海豹洞口|雪橇停处|雪屋通气|冰脊背风|捕猎小屋|干鱼架旁/, regions: { arctic_coast: 1, scandinavia: 1 } },
+    { re: /环礁淡水罐|舷外支架|潟湖浅滩|晒鱼架下|珊瑚碎屑|芋田石砌/, regions: { pacific_islands: 1 } },
+    { re: /雨湿站台/, regions: { europe_central: 1, europe_atlantic: 1, british_isles: 1, scandinavia: 1 } },
+    { re: /冬窝子口|帐绳旁|毡墙根|挤奶桶边|风干肉架/, regions: { central_asia_steppe: 1 } },
+    { re: /坎儿井口|油田井架/, regions: { iran_plateau: 1 } },
+    { re: /茶山垄间|山寨门洞|竹篱园外/, regions: { sw_china_hills: 1 } },
+    { re: /橡胶园小路|椰壳碗摊|潮田埂上/, regions: { se_asia_mainland: 1, se_asia_islands: 1 } },
+    { re: /煤矿井口|泥炭火塘/, regions: { british_isles: 1 } },
+    { re: /峡湾岩岸|锯木厂门外/, regions: { scandinavia: 1 } }
   ];
 
   function placeConflict(text, regionId) {
@@ -313,6 +322,10 @@
     if (era >= 18 && PRIMITIVE_MARK.test(item.text)) return false;
     if (era >= 22 && /撬下薄石片|薄石片|石片削尖/.test(item.text)) return false;
     if (era <= 10 && LATE_MARK.test(item.text)) return false;
+    /* 真人／世界：站台车站电车纺纱等近代器物不得串进早中段 */
+    if (era <= 17 && /雨湿站台|车站雨棚|车站木台|车站尘土|电车轨|纺纱厂|电报杆|油田井架|煤矿井口|汽船缆桩|渡轮跳板|工厂烟囱|起重机影/.test(item.text)) {
+      return false;
+    }
     for (var i = 0; i < WORLD_ERA_GATES.length; i++) {
       var g = WORLD_ERA_GATES[i];
       if (!g.re.test(item.text)) continue;
@@ -351,14 +364,24 @@
 
   function livelihoodOk(item, ctx, kind) {
     if (!item || !item.text) return true;
-    if (kind === 'world' || kind === 'people') return true;
     var t = item.text;
     var zs = ctx.zones || [];
     var livs = ctx.livelihoods || [];
     var liv = livs[0] || '';
     var hasEast = zs.some(function (z) { return EAST_ZONE[z]; });
     var allNonEast = zs.length && zs.every(function (z) { return NON_EAST_ZONE[z]; });
-    var arctic = zs.indexOf('arctic') >= 0;
+    var arctic = zs.indexOf('arctic') >= 0 || ctx.regionId === 'arctic_coast';
+    /* 真人／世界：仍禁共享 ——后缀碎屑与极地温带串味 */
+    if (kind === 'world' || kind === 'people') {
+      if (/——你肩头的布还潮着|——腕上被绳勒出一道浅印|——掌心还留着对方袖口的潮气|——下一班的人已经站到你背后/.test(t)) {
+        return false;
+      }
+      if (kind === 'people' && arctic && (TEMPERATE_MARK.test(t) || FARM_FIELD_MARK.test(t) || /纱丽|稻田|蕉叶|梯田|站台|车站/.test(t))) {
+        return false;
+      }
+      if (kind === 'people') return true;
+      return true;
+    }
     /* 帆航句只给岛礁／渔猎生计，避免高地园圃人生「把帆角转向信风」 */
     var sailOk = liv === 'island' || liv === 'fish';
     var farmOk = liv === 'farm' || liv === 'garden';
@@ -1414,6 +1437,7 @@
     hasWriting: hasWriting,
     fillSlots: fillSlots,
     stripEndPunct: stripEndPunct,
-    isLectureText: isLectureText
+    isLectureText: isLectureText,
+    placeConflict: placeConflict
   };
 });

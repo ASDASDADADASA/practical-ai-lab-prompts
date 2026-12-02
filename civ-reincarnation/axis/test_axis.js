@@ -702,13 +702,27 @@ if (tenWorlds.some(function (w) { return /你听见河谷那边有人争水|你�
   ok('十种子世界句无听闻字幕腔');
 }
 
-/* GUI 三开局：seed 42 / 17 / 1900 的 [人] 句不得互抄同一句 */
+/* GUI 三开局：seed 42 / 17 / 1900 — [人] 互不重复，且地名须贴合该世落点 */
 var GUI_PEOPLE_SEEDS = [
   { id: 'G42', seed: 42 },
   { id: 'G17', seed: 17 },
   { id: 'G1900', seed: 1900, start: 1900 }
 ];
 var guiPeopleBySeed = {};
+var guiPeoplePlaceFail = null;
+var guiPeopleCrumbFail = null;
+var PEOPLE_CRUMB_RE = /——|肩头的布还潮着|腕上被绳勒出一道浅印|掌心还留着对方袖口的潮气|下一班的人已经站到你背后/;
+/* 显式错位：这些碎屑不得出现在所列落点 */
+var PEOPLE_PLACE_BAN = [
+  { re: /纱丽染坊/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, amazon_basin: 1, europe_central: 1 } },
+  { re: /雨湿站台/, bad: { arctic_coast: 1, new_guinea: 1, tasmania: 1, australia_arid: 1, amazon_basin: 1, indus: 1 } },
+  { re: /梯田渠闸|薯窖石板|驼羊栓桩/, bad: { amazon_basin: 1, caribbean: 1, na_woodland: 1, arctic_coast: 1 } },
+  { re: /高地园篱|芋田水口|蕉叶棚下|猪栏栅外|块茎窖|槟榔摊/, bad: { tasmania: 1, australia_arid: 1, arctic_coast: 1, europe_central: 1 } },
+  { re: /环礁淡水罐|潟湖浅滩|舷外支架/, bad: { new_guinea: 1, australia_arid: 1, arctic_coast: 1, andes: 1 } },
+  { re: /雪窝边|冰孔旁|兽脂灯影|海豹洞口/, bad: { indus: 1, new_guinea: 1, amazon_basin: 1, sahel: 1 } },
+  { re: /河马塘岸|可可园|棕榈油坊/, bad: { arctic_coast: 1, andes: 1, europe_central: 1, new_guinea: 1 } },
+  { re: /露水草坡/, bad: { arctic_coast: 1, indus: 1, europe_central: 1, new_guinea: 1, tasmania: 1, amazon_basin: 1, sahel: 1, west_africa_forest: 1 } }
+];
 GUI_PEOPLE_SEEDS.forEach(function (p) {
   var st = Eng.createState({ seed: p.seed, startYear: p.start });
   var bag = Object.create(null);
@@ -722,7 +736,23 @@ GUI_PEOPLE_SEEDS.forEach(function (p) {
       qq++;
     }
     (life.lines || []).forEach(function (ln) {
-      if (ln.kind === 'people' && ln.text) bag[ln.text] = 1;
+      if (ln.kind !== 'people' || !ln.text) return;
+      bag[ln.text] = 1;
+      if (!guiPeopleCrumbFail && PEOPLE_CRUMB_RE.test(ln.text)) {
+        guiPeopleCrumbFail = p.id + '「' + ln.text + '」';
+      }
+      if (!guiPeoplePlaceFail) {
+        for (var bi = 0; bi < PEOPLE_PLACE_BAN.length; bi++) {
+          var ban = PEOPLE_PLACE_BAN[bi];
+          if (ban.re.test(ln.text) && ban.bad[life.regionId]) {
+            guiPeoplePlaceFail = p.id + '/' + life.regionLabel + '「' + ln.text + '」';
+            break;
+          }
+        }
+      }
+      if (!guiPeoplePlaceFail && Eng.placeConflict && Eng.placeConflict(ln.text, life.regionId)) {
+        guiPeoplePlaceFail = p.id + '/' + life.regionLabel + ' placeConflict「' + ln.text + '」';
+      }
     });
     g++;
   }
@@ -748,6 +778,10 @@ info('GUI三开局人句 ' + guiIds.map(function (id) {
 }).join(' '));
 if (guiPeopleShared) fail('GUI三开局 [人] 句撞车：' + guiPeopleShared);
 else ok('GUI三开局 42/17/1900 [人] 句互不重复');
+if (guiPeopleCrumbFail) fail('GUI三开局 [人] 仍含共享后缀碎屑：' + guiPeopleCrumbFail);
+else ok('GUI三开局 [人] 无共享后缀碎屑');
+if (guiPeoplePlaceFail) fail('GUI三开局 [人] 地名与落点不符：' + guiPeoplePlaceFail);
+else ok('GUI三开局 [人] 地名贴合落点');
 
 /* 中局序列化：刷新后抉择队列与世数仍在 */
 var stS = Eng.createState({ seed: 42 });
