@@ -458,8 +458,15 @@
             if (bits.indexOf(b) < 0) bits.push(b);
           });
         });
-        var stubBit = /^(一点暖|普通的一日|寻常一日|传闻中的人|童年一刻|幼时一瞬|一点温|旧物)$/;
-        bits = bits.filter(function (b) { return b && !stubBit.test(b); });
+        bits = bits.map(function (b) {
+          return String(b || '').replace(/[，、。．\s]+$/g, '').trim();
+        }).filter(function (b) {
+          if (!b || b.length < 2 || b.length > 12) return false;
+          if (/^(一点暖|普通的一日|寻常一日|传闻中的人|童年一刻|幼时一瞬|一点温|旧物)$/.test(b)) return false;
+          if (/(把最后一口|被选去远|被咬开)$/.test(b)) return false;
+          if (/[的地得把在去了与和]$/.test(b) && b.length >= 6) return false;
+          return true;
+        });
         $('recap-summary').textContent =
           '这一局走了 ' + r.lifeCount + ' 世，从 ' + Eng.yearLabel(r.firstYear) +
           ' 到 ' + Eng.yearLabel(r.lastYear) + '。踏足：' + r.regions.join('、') + '。' +
@@ -528,11 +535,22 @@
           }
         }
         var guard = 0;
+        var flashBuf = [];
         while (!state.ended && guard < 400) {
           var life = Eng.nextLife(state, { deferChoice: false });
-          if (life) renderLife(life, { quiet: true, skipCompact: true });
+          if (!life) break;
+          if (life.infantOnly) {
+            flashBuf.push(life);
+          } else {
+            if (flashBuf.length) {
+              renderFlashStrip(flashBuf);
+              flashBuf = [];
+            }
+            renderLife(life, { quiet: true, skipCompact: true });
+          }
           guard++;
         }
+        if (flashBuf.length) renderFlashStrip(flashBuf);
         compactOlder();
         updateStatus();
         busy = false;

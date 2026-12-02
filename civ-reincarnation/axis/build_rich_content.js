@@ -90,6 +90,9 @@ function inferRegions(text) {
   if (/中部美洲|玛雅|玉米仓/.test(text)) hits.push('mesoamerica');
   if (/亚马孙/.test(text)) hits.push('amazon_basin');
   if (/北美林地/.test(text)) hits.push('na_woodland');
+  if (/拉丁美洲/.test(text)) {
+    hits.push('andes', 'mesoamerica', 'amazon_basin', 'caribbean');
+  }
   if (/加勒比/.test(text)) hits.push('caribbean');
   if (/两河|楔形/.test(text)) hits.push('mesopotamia');
   if (/尼罗/.test(text)) hits.push('nile_valley');

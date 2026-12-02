@@ -331,6 +331,39 @@ info('回顾出处过稀局 ' + thinCite + '/30');
 if (thinCite > 6) fail('回顾出处过稀局过多 ' + thinCite);
 else ok('回顾出处密度可接受');
 
+/* 内陆渔猎不得填沿海地点词；北美林地不得拉丁美洲旁白；印记不得半截 */
+var inlandCoast = 0;
+var naLatAm = 0;
+var truncBit = 0;
+var COAST_WORD = /潮间带|礁边|码头|浅滩|潟湖|环礁/;
+for (var seedF = 1; seedF <= 40; seedF++) {
+  var stF = Eng.createState({ seed: seedF });
+  Eng.runToModern(stF, 500);
+  stF.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var inland = /east_africa_rift|sahel|andes|australia_arid|europe_central|central_asia_steppe|new_guinea|na_woodland|west_africa_forest|southern_africa/.test(life.regionId);
+    life.lines.forEach(function (ln) {
+      if (!ln.text) return;
+      if (inland && COAST_WORD.test(ln.text) && (ln.kind === 'birth' || ln.kind === 'childhood' || ln.kind === 'child' || ln.kind === 'adult' || ln.kind === 'daily')) {
+        inlandCoast++;
+      }
+      if (life.regionId === 'na_woodland' && (ln.kind === 'world' || ln.kind === 'people') && /拉丁美洲/.test(ln.text)) {
+        naLatAm++;
+      }
+    });
+    (life.recapBits || []).forEach(function (b) {
+      if (/[，、]$/.test(b) || /(把最后一口|被选去远|被咬开)$/.test(b)) truncBit++;
+    });
+  });
+}
+info('内陆沿海词 ' + inlandCoast + '；北美←拉美 ' + naLatAm + '；半截印记 ' + truncBit);
+if (inlandCoast) fail('内陆仍见沿海地点词 ' + inlandCoast);
+else ok('内陆无沿海地点词串味');
+if (naLatAm) fail('北美林地仍见拉丁美洲旁白 ' + naLatAm);
+else ok('北美林地无拉丁美洲串味');
+if (truncBit) fail('半截印记仍在 ' + truncBit);
+else ok('印记无半截');
+
 /* global filler 应几乎不着火：优先分区条目 */
 var gWorld = 0, tWorld = 0, gPeople = 0, tPeople = 0;
 for (var seedG = 1; seedG <= 40; seedG++) {

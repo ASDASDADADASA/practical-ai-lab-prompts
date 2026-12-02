@@ -156,6 +156,13 @@
     return tables;
   }
 
+  var INLAND_DRY_IDS = {
+    east_africa_rift: 1, sahel: 1, southern_africa: 1, central_asia_steppe: 1,
+    andes: 1, australia_arid: 1, europe_central: 1, iran_plateau: 1,
+    west_africa_forest: 1, sw_china_hills: 1, na_woodland: 1, new_guinea: 1
+  };
+  var COASTAL_SLOT = /礁|潮|码头|浅滩|河口|港|潟湖|沙滩|船上/;
+
   function fillSlots(rng, text, region, year, livelihood) {
     region = Object.assign({}, region, { _yearHint: year });
     var liv = livelihood || primaryLivelihood(rng, region);
@@ -169,6 +176,16 @@
       tables.forEach(function (t) {
         if (t[key]) pool = pool.concat(t[key]);
       });
+      /* 内陆渔猎落点：禁沿海词表（潮间带／礁边等） */
+      if (region && INLAND_DRY_IDS[region.id] && (key === '地点' || key === '称呼')) {
+        pool = pool.filter(function (p) { return !COASTAL_SLOT.test(p); });
+        if (!pool.length && key === '地点') {
+          pool = ['河谷', '水坑旁', '湖岸', '营地', '林缘'];
+        }
+        if (!pool.length && key === '称呼') {
+          pool = ['同行的人', '岸边的人', '补网的人'];
+        }
+      }
       if (!pool.length) return '…';
       return pick(rng, pool);
     });
@@ -211,6 +228,7 @@
     { re: /中部美洲|玛雅|玉米仓/, regions: { mesoamerica: 1 } },
     { re: /亚马孙/, regions: { amazon_basin: 1 } },
     { re: /北美林地/, regions: { na_woodland: 1 } },
+    { re: /拉丁美洲/, regions: { andes: 1, mesoamerica: 1, amazon_basin: 1, caribbean: 1 } },
     { re: /加勒比/, regions: { caribbean: 1 } },
     { re: /两河|楔形|巴格达/, regions: { mesopotamia: 1, anatolia: 1, levant: 1 } },
     { re: /尼罗/, regions: { nile_valley: 1 } },
@@ -261,26 +279,30 @@
     return true;
   }
 
-  var INLAND_DRY = {
-    east_africa_rift: 1, sahel: 1, southern_africa: 1, central_asia_steppe: 1,
-    andes: 1, australia_arid: 1, europe_central: 1, iran_plateau: 1,
-    west_africa_forest: 1, sw_china_hills: 1, na_woodland: 1, new_guinea: 1
-  };
-
   /* 地形串味：内陆落点不读礁盘潮池浅滩／珊瑚网 */
   function terrainOk(item, ctx) {
     if (!item || !item.text) return true;
     var t = item.text;
     var zs = ctx.zones || [];
     var rid = ctx.regionId;
-    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒|珊瑚|礁缘/.test(t)) {
-      if (INLAND_DRY[rid]) return false;
+    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒|珊瑚|礁缘|潮间带/.test(t)) {
+      if (INLAND_DRY_IDS[rid]) return false;
       return zs.indexOf('pacific') >= 0 || zs.indexOf('oceania') >= 0 || zs.indexOf('se_asia') >= 0 ||
         rid === 'caribbean' || rid === 'madagascar' || rid === 'nile_valley' || rid === 'levant' ||
         rid === 'europe_atlantic' || rid === 'british_isles' || rid === 'scandinavia' ||
         rid === 'japan_arch' || rid === 'korea_pen' || rid === 'aegean';
     }
     return true;
+  }
+
+  function cleanRecapBit(bit) {
+    bit = String(bit || '').replace(/[，、。．.!！？?\s]+$/g, '').trim();
+    if (!bit || bit.length < 2 || bit.length > 12) return '';
+    /* 半截印记：以连词／动词尾巴收束的不要进回顾 */
+    if (/(把最后一口|被选去远|被咬开|要把|去远)$/.test(bit)) return '';
+    if (/[的地得把在去了与和]$/.test(bit) && bit.length >= 6) return '';
+    if (/^(一点暖|普通的一日|寻常一日|传闻中的人|童年一刻|幼时一瞬|一点温|旧物)$/.test(bit)) return '';
+    return bit;
   }
 
   function hasWriting(region, year) {
@@ -418,7 +440,10 @@
       optionId: opt.id,
       tags: opt.tags || []
     });
-    if (choice.recap) life.recapBits.push(choice.recap);
+    if (choice.recap) {
+      var cBit = cleanRecapBit(choice.recap);
+      if (cBit && life.recapBits.indexOf(cBit) < 0) life.recapBits.push(cBit);
+    }
     if (opt.tags) {
       opt.tags.forEach(function (t) {
         if (life.tags.indexOf(t) < 0) life.tags.push(t);
@@ -482,7 +507,8 @@
       if (state.imprints[im.id] !== true) return;
       if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
         life.lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
-        if (im.recap) life.recapBits.push(im.recap);
+        var imBit = cleanRecapBit(im.recap);
+        if (imBit && life.recapBits.indexOf(imBit) < 0) life.recapBits.push(imBit);
         state.imprints[im.id] = 'shown';
       }
     });
@@ -545,13 +571,10 @@
     }
     function noteItem(item) {
       if (!item) return;
-      /* 回顾只收短印记；丢掉「一点暖／普通的一日」类空壳 */
+      /* 回顾只收短印记；丢掉空壳／半截 */
       if (item.recap) {
-        var bit = String(item.recap);
-        if (bit.length >= 2 && bit.length <= 10 &&
-            !/^(一点暖|普通的一日|寻常一日|传闻中的人|童年一刻|幼时一瞬|一点温|旧物)$/.test(bit)) {
-          recapBits.push(bit);
-        }
+        var bit = cleanRecapBit(item.recap);
+        if (bit && recapBits.indexOf(bit) < 0) recapBits.push(bit);
       }
       if (item.source) {
         if (sources.indexOf(item.source) < 0) sources.push(item.source);
@@ -796,7 +819,8 @@
       if (state.imprints[im.id] !== true) return;
       if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
         life.lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
-        if (im.recap) life.recapBits.push(im.recap);
+        var imBit2 = cleanRecapBit(im.recap);
+        if (imBit2 && life.recapBits.indexOf(imBit2) < 0) life.recapBits.push(imBit2);
         state.imprints[im.id] = 'shown';
       }
     });

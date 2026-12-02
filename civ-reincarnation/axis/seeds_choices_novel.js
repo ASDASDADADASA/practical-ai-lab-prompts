@@ -1595,7 +1595,7 @@ module.exports={choices:[
         "tags": []
       }
     ],
-    "recap": "夜里粮袋被咬开，",
+    "recap": "粮袋夜警",
     "when": {
       "livelihoods": [
         "forage",
@@ -1656,7 +1656,7 @@ module.exports={choices:[
         "tags": []
       }
     ],
-    "recap": "老人要把最后一口",
+    "recap": "让药孙子",
     "when": {
       "livelihoods": [
         "forage",
@@ -1750,7 +1750,7 @@ module.exports={choices:[
         "tags": []
       }
     ],
-    "recap": "你的孩子被选去远",
+    "recap": "孩去远方",
     "when": {
       "livelihoods": [
         "farm",
