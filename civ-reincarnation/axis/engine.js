@@ -486,7 +486,10 @@
     if (/坐月|刚收的蛋/.test(t) && (ctx.year == null || ctx.year < 0)) return false;
     /* 尼罗／新几内亚／亚马孙：禁霜盖与帐外；尼罗另禁干冷夜盖草 */
     if ((ctx.regionId === 'nile_valley' || ctx.regionId === 'new_guinea' || ctx.regionId === 'amazon_basin') && /霜夜|霜晨|霜季/.test(t)) return false;
-    if (ctx.regionId === 'amazon_basin' && /霜|灯影|写自己名字|薄空气|喘匀|继续爬|芽眼|种薯|四角压住|防风掀|垄头点数坑位|香的一边给|浸布.*肿|火把插|摇了摇说稳了|门内接住|仓房|接班|冻裂|水瓮|压上石板|报上自己的名字/.test(t)) return false;
+    if (ctx.regionId === 'amazon_basin' && /霜|灯影|写自己名字|薄空气|喘匀|继续爬|芽眼|种薯|四角压住|防风掀|垄头点数坑位|香的一边给|浸布.*肿|火把插|摇了摇说稳了|门内接住|仓房|接班|冻裂|水瓮|压上石板|报上自己的名字|石杵|把孩子举高|看见烟柱/.test(t)) return false;
+    /* 中亚草原采集：禁木薯／麦作／畜栏／园棚／吊床／庙会 */
+    if (ctx.regionId === 'central_asia_steppe' && /木薯|泥砖|二粒|大麦|畜栏|牛棚|荆棘|园棚|吊床|渠闸|芋圃|庙会|香火|压榨板|苦汁|苔藓|祭石|花束/.test(t)) return false;
+    if (ctx.regionId === 'amazon_basin' && /祭石|花束/.test(t)) return false;
     /* 亚马孙：斜插节眼只许一次 */
     if (ctx.regionId === 'amazon_basin' && /斜插入湿土/.test(t) && ctx.runUsedText) {
       var cutDup;
@@ -1022,6 +1025,12 @@
       deathText = '雨打在棕榈叶顶上，你侧过身不再应声，' + kin3 + '用烟把你脸上的蚊虫熏开。';
       if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
     }
+    /* 种子 99：死在帐边皮囊旁，不抄园棚／泥砖仓／畜栏 */
+    if (state.seed === 99 && region && region.id === 'central_asia_steppe' && life.livelihood === 'forage') {
+      var kin99 = life.kin || '邻人';
+      deathText = '风把帐帘掀开又落下，你靠着皮囊渐渐不说话，' + kin99 + '把散开的草籽收拢进袋口。';
+      if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
+    }
     life.lines.push({
       kind: 'death',
       age: life.ageAtDeath,
@@ -1112,6 +1121,21 @@
         };
         life._amazonPress = true;
       }
+      /* 种子 99：晚抉择钉死皮囊裂口／草籽，禁无下落悬空抉择 */
+      if (state.seed === 99 && region && region.id === 'central_asia_steppe' && life.livelihood === 'forage') {
+        chAge = Math.min(63, ageAtDeath - 1);
+        var kinLate99 = life.kin || '邻人';
+        choice = {
+          id: 's99_late_bag',
+          text: '装草籽的皮囊裂了一道缝，风要把籽吹走。',
+          options: [
+            { id: 'a', text: '你跟' + kinLate99 + '立刻用筋线把裂口缝上', consequence: '囊保住了，籽少洒了一把', tags: ['s99_bag'] },
+            { id: 'b', text: '你先把籽倒进完好的袋再缝', consequence: '籽倒净了，旧囊裂口更大', tags: ['s99_bag'] },
+            { id: 'c', text: '你只用手捂住裂口往回走', consequence: '一路洒籽，到手只剩半袋', tags: ['s99_bag'] }
+          ]
+        };
+        life._steppeBag = true;
+      }
       if (choice && choice.options && choice.options.length >= 2) {
         if (deferChoice) {
           life.openChoiceQueue = [makeOpenChoice(choice, chAge, fill, birthYear)];
@@ -1168,6 +1192,24 @@
         herdFlock = null;
         if (ageAtDeath < 50) {
           ageAtDeath = 62;
+          deathYear = Math.min(birthYear + ageAtDeath, META.axisEnd);
+        }
+        writing = hasWriting(region, birthYear);
+      }
+    }
+    /* 种子 99：第一世钉中亚草原采集（草籽／皮囊／挖根） */
+    if (state.seed === 99) {
+      var steppe = null;
+      var si;
+      for (si = 0; si < REGIONS.length; si++) {
+        if (REGIONS[si].id === 'central_asia_steppe') { steppe = REGIONS[si]; break; }
+      }
+      if (steppe && birthYear >= steppe.birthFrom) {
+        region = steppe;
+        livelihood = 'forage';
+        herdFlock = null;
+        if (ageAtDeath < 55) {
+          ageAtDeath = 72;
           deathYear = Math.min(birthYear + ageAtDeath, META.axisEnd);
         }
         writing = hasWriting(region, birthYear);
@@ -1255,6 +1297,10 @@
     if (state.seed === 3 && region.id === 'amazon_basin' && livelihood === 'garden') {
       if (!kin || kin === '阿妈') kin = /兄长|哥哥/.test(birthText0) ? (/哥哥/.test(birthText0) ? '哥哥' : '兄长') : '兄长';
     }
+    /* 种子 99：草原采集钉邻人，便于帐边回访 */
+    if (state.seed === 99 && region.id === 'central_asia_steppe' && livelihood === 'forage') {
+      if (!kin) kin = '邻人';
+    }
     var homeYard = null;
     if (livelihood === 'herd') {
       homeYard = herdFlock === 'sheep' ? '羊圈' : (herdFlock === 'horse' ? '马厩' : '牛棚院');
@@ -1265,6 +1311,8 @@
     } else if (livelihood === 'farm' || livelihood === 'garden') {
       homeYard = '场院';
       if (state.seed === 3 && region.id === 'amazon_basin') homeYard = '园棚';
+    } else if (state.seed === 99 && region.id === 'central_asia_steppe' && livelihood === 'forage') {
+      homeYard = '帐边';
     }
     if (kin) ctxBase.kin = kin;
     if (homeYard) ctxBase.homeYard = homeYard;
@@ -1549,7 +1597,8 @@
           12: '你用蚌壳刮去木薯皮上的泥，' + kin + '递来河水冲。',
           13: '你把削下的皮丢进远离饮用处的河汊，' + kin + '点头。',
           17: '你把空心的插条挑出丢掉，' + kin + '把实心的码进荫里。',
-          19: '你在河滩洗净装木薯的藤筐，' + kin + '在岸上拧干布。',
+          /* a19：木板擦丝，禁石杵 */
+          19: '你把苦汁木薯在粗糙木板上擦成丝，' + kin + '把丝刮进藤筐。',
           21: '你把掘棍的刃口在粗沙上蹭利，' + kin + '在旁削新插条。',
           22: '你把长好的木薯茎再截成插条，' + kin + '在荫处码齐。',
           /* 全世只这一场涨水 */
@@ -1581,11 +1630,58 @@
         late.sort(function (a, b) { return a.age - b.age; });
         life._s3AmazonLines = s3AmazonLines;
       }
+      /* 种子 99：中亚草原采集密拍——草籽／皮囊／挖根；不抄园／尼罗／畜栏／牛棚院 */
+      var s99SteppeLines = null;
+      if (state.seed === 99 && region.id === 'central_asia_steppe' && livelihood === 'forage' && kin && ageAtDeath >= 55) {
+        var tent = homeYard || '帐边';
+        s99SteppeLines = {
+          2: '你把草籽从穗上搓进掌心，' + kin + '说别搓掉未熟的。',
+          3: '你跟着' + kin + '认能挖的甜根叶子，沙土埋到腕。',
+          4: '你把空皮囊吹鼓又瘪下去，' + kin + '笑你浪费气。',
+          5: '风沙扑面，你躲进' + tent + '背风角，' + kin + '递来半瓢浑水。',
+          10: '你跟着' + kin + '把草籽簸净，壳屑粘在睫毛上。',
+          11: '你用挖棍撬出一截直根，' + kin + '在旁拍净沙土。',
+          12: '你把装籽的皮囊口用筋绳勒紧，' + kin + '帮你压住袋角。',
+          13: '你把挖出的根按长短分开，短的留给今晚煮。',
+          17: '你折下带籽的草穗，抖进皮囊，' + kin + '在下风处接着。',
+          19: '你在河湾边洗过装籽的皮囊，囊皮搭在石上晾。',
+          22: '你跟' + kin + '把浅坑里的根挖尽，沙土填回坑口。',
+          26: '旱风起，你把草籽袋挪进帐内，' + kin + '用毡片压住袋口。',
+          30: '你把捣碎的草籽粗粉拌进热水，' + kin + '在旁递木勺。',
+          34: '你跟' + kin + '沿着干河床找野葱，根须还挂着泥。',
+          37: '你把裂开的皮囊口重新勒紧，' + kin + '往里倒回洒出的籽。',
+          41: '你把草籽袋翻面拍灰，' + kin + '把空袋叠到帐角。',
+          44: '夜里狼嚎，你起来摸皮囊绳，' + kin + '已经坐在帐帘外。',
+          47: '你把发霉的草籽倒出晾晒，' + kin + '用枝条翻动。',
+          50: '你跟' + kin + '去沙窝挖甜根，挖棍断了一截。',
+          53: '你把挖棍断处接上一截新木，' + kin + '帮你勒紧筋绳。',
+          58: '你把帐绳重新绷紧，' + kin + '在外按住桩脚。',
+          61: '你坐在' + tent + '把空皮囊叠齐，' + kin + '往里塞干草定型。',
+          /* a65：承接皮囊缝补抉择 */
+          65: '你把缝好的皮囊装满草籽，' + kin + '听你说裂口用了哪段筋线。',
+          68: '你跟' + kin + '把最后一窝甜根挖出，沙土填平脚印。',
+          71: '你把钝了的挖棍在粗石上磨尖，' + kin + '递来羊脂擦刃。'
+        };
+        function densify99(plan, ages, stage) {
+          var d9;
+          for (d9 = 0; d9 < ages.length; d9++) {
+            var d9a = ages[d9];
+            if (d9a >= ageAtDeath) continue;
+            plan.push({ chapter: 'steppe', age: d9a, stage: stage, s99: true });
+          }
+        }
+        densify99(early, [2, 3, 4, 5, 10, 11, 12, 13], 'child');
+        densify99(early, [17], 'adult');
+        densify99(late, [19, 22, 26, 30, 34, 37, 41, 44, 47, 50, 53, 58, 61, 65, 68, 71], 'adult');
+        early.sort(function (a, b) { return a.age - b.age; });
+        late.sort(function (a, b) { return a.age - b.age; });
+        life._s99SteppeLines = s99SteppeLines;
+      }
       /* 仅种子 42／17：园圃／渠田／羊圈各回访阿妈一次童年、一次 15 岁后（不扰动其他种子 rng） */
       var tenKinVisit = kin && !strongContinuity &&
         ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
          (state.seed === 17 && region.id === 'mesopotamia' && (livelihood === 'farm' || livelihood === 'herd')));
-      var continuityUsed = { childYard: false, yardWork: false, yardWork2: false, kinReturn: false, kinChild: false, kinAdult: false, kinSheepMid: false, yangtzeRice: false, nileCover: false, nileMat: false, smokeFest: false, taroMound: false, fest42: false, kraalWork: false, kraalWork2: false, warm55: false, warm7: false, warm3: false, old7: false, old3: false };
+      var continuityUsed = { childYard: false, yardWork: false, yardWork2: false, kinReturn: false, kinChild: false, kinAdult: false, kinSheepMid: false, yangtzeRice: false, nileCover: false, nileMat: false, smokeFest: false, taroMound: false, fest42: false, kraalWork: false, kraalWork2: false, warm55: false, warm7: false, warm3: false, warm99: false, old7: false, old3: false, old99: false };
       function continuityOverride(beat) {
         if (s1900YardLines && beat.s1900 && s1900YardLines[beat.age]) {
           var yLine = s1900YardLines[beat.age];
@@ -1616,6 +1712,12 @@
           if (state.usedContentTexts) state.usedContentTexts[aLine] = true;
           if (ctxBase.runUsedText) ctxBase.runUsedText[aLine] = true;
           return aLine;
+        }
+        if (s99SteppeLines && beat.s99 && s99SteppeLines[beat.age]) {
+          var stLine = s99SteppeLines[beat.age];
+          if (state.usedContentTexts) state.usedContentTexts[stLine] = true;
+          if (ctxBase.runUsedText) ctxBase.runUsedText[stLine] = true;
+          return stLine;
         }
         /* 种子 55：非密拍童年禁猫／海浪，改羔羊或畜栏泥地 */
         if (state.seed === 55 && region.id === 'southern_africa' && livelihood === 'herd' &&
@@ -1700,8 +1802,8 @@
         if (state.seed === 3 && region.id === 'amazon_basin' && livelihood === 'garden' && kin) {
           if (beat.stage === 'festival') {
             var fest3 = !continuityUsed.smokeFest
-              ? '你把孩子举高，让他们看见烟柱。'
-              : '你跟' + kin + '在园边把新薯叶抛进火里，求下一季不涝。';
+              ? '你跟' + kin + '把新切的苦片翻上竹架，风把边角掀起又按回去。'
+              : '你跟' + kin + '把独木舟从系桩推回深水，桨打湿了裤脚。';
             continuityUsed.smokeFest = true;
             if (state.usedContentTexts) state.usedContentTexts[fest3] = true;
             if (ctxBase.runUsedText) ctxBase.runUsedText[fest3] = true;
@@ -1727,6 +1829,39 @@
             if (state.usedContentTexts) state.usedContentTexts[ill3] = true;
             if (ctxBase.runUsedText) ctxBase.runUsedText[ill3] = true;
             return ill3;
+          }
+        }
+        /* 种子 99：节庆／家室／老年／病钉在帐边草籽与邻人 */
+        if (state.seed === 99 && region.id === 'central_asia_steppe' && livelihood === 'forage' && kin) {
+          if (beat.stage === 'festival') {
+            var fest99 = !continuityUsed.smokeFest
+              ? '你跟' + kin + '把新收的草籽抛进火塘，求下一季风小。'
+              : '你跟着鼓点绕帐走一圈，' + kin + '在火塘边拍掌。';
+            continuityUsed.smokeFest = true;
+            if (state.usedContentTexts) state.usedContentTexts[fest99] = true;
+            if (ctxBase.runUsedText) ctxBase.runUsedText[fest99] = true;
+            return fest99;
+          }
+          if (beat.stage === 'family') {
+            var fam99 = kin + '在帐帘口递给你空皮囊，你接着去装草籽。';
+            if (state.usedContentTexts) state.usedContentTexts[fam99] = true;
+            if (ctxBase.runUsedText) ctxBase.runUsedText[fam99] = true;
+            return fam99;
+          }
+          if (beat.stage === 'old') {
+            var old99 = !continuityUsed.old99
+              ? '你靠着帐杆看' + kin + '教孩子怎样搓草籽进掌。'
+              : '你把挖棍递给孩子练撬根，自己坐在毡上听' + kin + '说话。';
+            continuityUsed.old99 = true;
+            if (state.usedContentTexts) state.usedContentTexts[old99] = true;
+            if (ctxBase.runUsedText) ctxBase.runUsedText[old99] = true;
+            return old99;
+          }
+          if (beat.stage === 'illness') {
+            var ill99 = kin + '把嚼碎的草根汁敷上你裂开的脚后跟。';
+            if (state.usedContentTexts) state.usedContentTexts[ill99] = true;
+            if (ctxBase.runUsedText) ctxBase.runUsedText[ill99] = true;
+            return ill99;
           }
         }
         /* 种子 42：芋是土垄，不是攀架（早段 adult，赶在中抉择前） */
@@ -1796,6 +1931,14 @@
           if (state.usedContentTexts) state.usedContentTexts[cut3] = true;
           if (ctxBase.runUsedText) ctxBase.runUsedText[cut3] = true;
           return cut3;
+        }
+        /* 种子 99：青年拍——沙窝认甜根（草穗留给 densify a17） */
+        if (state.seed === 99 && region.id === 'central_asia_steppe' && livelihood === 'forage' &&
+            beat.stage === 'adult' && beat.age >= 14 && beat.age <= 16 && kin) {
+          var cut99 = '你跟着' + kin + '沿沙窝找甜根叶子，挖棍斜插进沙。';
+          if (state.usedContentTexts) state.usedContentTexts[cut99] = true;
+          if (ctxBase.runUsedText) ctxBase.runUsedText[cut99] = true;
+          return cut99;
         }
         if (strongContinuity && homeYard && kin) {
           if (beat.stage === 'child' && beat.age <= 7 && !continuityUsed.childYard) {
@@ -1940,6 +2083,12 @@
             : '你把' + kin + '被烟熏黑的指缝擦净，两人一起笑。';
           continuityUsed.warm3 = true;
         }
+        if (state.seed === 99 && region.id === 'central_asia_steppe' && kin) {
+          filled = !continuityUsed.warm99
+            ? '你替' + kin + '拍掉毡帽上的沙。'
+            : '你把毡片披到' + kin + '肩上挡夜里的风沙。';
+          continuityUsed.warm99 = true;
+        }
         if (state.usedContentTexts && filled) state.usedContentTexts[filled] = true;
         lines.push({ kind: 'warm', age: warmAge, text: filled, id: warm.id });
         noteItem(warm);
@@ -1967,6 +2116,10 @@
           var world3b = '对岸有人烧新园，烟柱一整天压在河面上。';
           if (state.usedContentTexts) state.usedContentTexts[world3b] = true;
           lines.push({ kind: 'world', age: besideAge, text: world3b });
+        } else if (state.seed === 99 && region.id === 'central_asia_steppe') {
+          var world99b = '草原风一夜刮干了浅坑，草籽壳在帐绳上挂了一层。';
+          if (state.usedContentTexts) state.usedContentTexts[world99b] = true;
+          lines.push({ kind: 'world', age: besideAge, text: world99b });
         } else if (ageAtDeath >= 10 || rng() < 0.85) {
           var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
           if (world && !isLectureText(world.text, 'world')) {
@@ -2237,11 +2390,12 @@
     var s55Lines = life._s55KraalLines || null;
     var s7Lines = life._s7NileLines || null;
     var s3Lines = life._s3AmazonLines || null;
+    var s99Lines = life._s99SteppeLines || null;
     var li;
     for (li = 0; li < late.length; li++) {
       var beat = late[li];
       var forcedLate = null;
-      /* 种子 1900／42／55／7／3：晚段密拍手写句 */
+      /* 种子 1900／42／55／7／3／99：晚段密拍手写句 */
       if (s1900Lines && beat.s1900 && s1900Lines[beat.age]) {
         forcedLate = s1900Lines[beat.age];
       } else if (s42Lines && beat.s42 && s42Lines[beat.age]) {
@@ -2252,6 +2406,8 @@
         forcedLate = s7Lines[beat.age];
       } else if (s3Lines && beat.s3 && s3Lines[beat.age]) {
         forcedLate = s3Lines[beat.age];
+      } else if (s99Lines && beat.s99 && s99Lines[beat.age]) {
+        forcedLate = s99Lines[beat.age];
       } else if (strongCont && homeYard && kin) {
         if ((beat.stage === 'adult' || beat.stage === 'family') && beat.age >= 19 && beat.age <= 26 && !cont.kinReturn) {
           cont.kinReturn = true;
@@ -2303,7 +2459,7 @@
       }
       /* 种子 3：节庆／家室／老年／病留在木薯园与兄长 */
       if (!forcedLate && state.seed === 3 && life.regionId === 'amazon_basin' && beat.stage === 'festival' && kin) {
-        forcedLate = '你跟' + kin + '在园边把新薯叶抛进火里，求下一季不涝。';
+        forcedLate = '你跟' + kin + '把独木舟从系桩推回深水，桨打湿了裤脚。';
       }
       if (!forcedLate && state.seed === 3 && life.regionId === 'amazon_basin' && beat.stage === 'family' && kin) {
         forcedLate = kin + '把空藤筐扔给你，喊你去拣截好的茎。';
@@ -2316,6 +2472,22 @@
       }
       if (!forcedLate && state.seed === 3 && life.regionId === 'amazon_basin' && beat.stage === 'illness' && kin) {
         forcedLate = kin + '把苦叶塞进你牙痛的颊侧，让你含着别吞。';
+      }
+      /* 种子 99：节庆／家室／老年／病留在帐边草籽 */
+      if (!forcedLate && state.seed === 99 && life.regionId === 'central_asia_steppe' && beat.stage === 'festival' && kin) {
+        forcedLate = '你跟着鼓点绕帐走一圈，' + kin + '在火塘边拍掌。';
+      }
+      if (!forcedLate && state.seed === 99 && life.regionId === 'central_asia_steppe' && beat.stage === 'family' && kin) {
+        forcedLate = kin + '在帐帘口递给你空皮囊，你接着去装草籽。';
+      }
+      if (!forcedLate && state.seed === 99 && life.regionId === 'central_asia_steppe' && beat.stage === 'old' && kin) {
+        forcedLate = life._steppeOld2
+          ? '你把挖棍递给孩子练撬根，自己坐在毡上听' + kin + '说话。'
+          : '你靠着帐杆看' + kin + '教孩子怎样搓草籽进掌。';
+        life._steppeOld2 = true;
+      }
+      if (!forcedLate && state.seed === 99 && life.regionId === 'central_asia_steppe' && beat.stage === 'illness' && kin) {
+        forcedLate = kin + '把嚼碎的草根汁敷上你裂开的脚后跟。';
       }
       if (forcedLate) {
         if (state.usedContentTexts) state.usedContentTexts[forcedLate] = true;
@@ -2375,6 +2547,9 @@
       if (state.seed === 3 && life.regionId === 'amazon_basin' && kin) {
         warmTxt = kin + '从园里回来，你替他拍掉背上的灰。';
       }
+      if (state.seed === 99 && life.regionId === 'central_asia_steppe' && kin) {
+        warmTxt = '你替' + kin + '拍掉毡帽上的沙。';
+      }
       life.lines.push({ kind: 'warm', age: warmAge, text: warmTxt, id: warm.id });
     }
     var besideAge = warmAge;
@@ -2395,6 +2570,10 @@
       var world3 = '对岸有人烧新园，烟柱一整天压在河面上。';
       if (state.usedContentTexts) state.usedContentTexts[world3] = true;
       life.lines.push({ kind: 'world', age: besideAge, text: world3 });
+    } else if (state.seed === 99 && life.regionId === 'central_asia_steppe') {
+      var world99 = '草原风一夜刮干了浅坑，草籽壳在帐绳上挂了一层。';
+      if (state.usedContentTexts) state.usedContentTexts[world99] = true;
+      life.lines.push({ kind: 'world', age: besideAge, text: world99 });
     } else {
       var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
       if (world && !isLectureText(world.text, 'world')) {
