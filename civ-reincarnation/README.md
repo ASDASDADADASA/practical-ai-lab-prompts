@@ -1,0 +1,38 @@
+# 文明转生模拟器
+
+从约公元前 3000 年到 2026，一次次**完全随机**投胎，活过普通人的小日子。没有数值条、没有养成。
+
+**玩：** 打开 [`axis/index.html`](./axis/index.html)（纯前端，双击即开）。
+
+## 铁律（摘要）
+
+- 转生随机；无平均寿命；年份只进不退
+- 程序与内容分离：加内容只动 `timeline.data.js` / `content.fill*.js`，`engine.js` 不写死句子
+- 无文字地区从轴起点就在场；中性地名；不贬低、不编造
+- 世界层禁 `fiction`；个人层是绝对大头
+
+详见 `docs/一局规格_v1.md`、`docs/内容规格_v1.md`。
+
+## 自测
+
+```bash
+node axis/test_axis.js
+node axis/check_sources.js
+node axis/check_fallback.js
+node axis/test_ui.js
+```
+
+重新生成每段最低底子（会覆盖 `content.fill.generated.js`）：
+
+```bash
+node axis/build_min_content.js
+```
+
+## 待先生定
+
+- 真人抽取权重（默认暂约 21.5%，未拍板）
+- 里程碑年龄档、多语言、成就清单（建议先不做）
+
+## 现状
+
+从零立项的可玩骨架：26 段 × 最低底子已铺满并跑通；内容厚度仍远不够「连投不腻」，下一步只加内容、不改引擎。

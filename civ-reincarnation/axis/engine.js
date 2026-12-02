@@ -1,0 +1,569 @@
+/* 文明转生 · 最小引擎：只读 CivTimeline / 填充内容，不写死年份、地名、句子、词表。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    /* 优先读已填充内容的时间轴；填充文件会回传同一 TL 对象 */
+    var TL;
+    try { TL = require('./content.fill.generated.js'); }
+    catch (e) { TL = require('./timeline.data.js'); }
+    module.exports = factory(TL);
+  } else {
+    root.CivEngine = factory(root.CivTimeline);
+  }
+})(typeof self !== 'undefined' ? self : this, function (TIMELINE) {
+  'use strict';
+
+  if (!TIMELINE) throw new Error('CivTimeline missing');
+
+  var META = TIMELINE.META;
+  var RULES = TIMELINE.RULES;
+  var SEGMENTS = TIMELINE.SEGMENTS;
+  var REGIONS = TIMELINE.REGIONS;
+  var SLOTS = TIMELINE.SLOTS;
+  var TEMPLATES = TIMELINE.TEMPLATES;
+  var IMPRINTS = TIMELINE.IMPRINTS || [];
+  var MORTALITY = TIMELINE.MORTALITY;
+  var CONTENT = TIMELINE.CONTENT;
+  var RECAP = TIMELINE.RECAP;
+
+  /* —— 可复现随机 —— */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6d2b79f5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function pick(rng, arr) {
+    if (!arr || !arr.length) return null;
+    return arr[Math.floor(rng() * arr.length)];
+  }
+
+  function pickWeighted(rng, items, weightOf) {
+    var total = 0;
+    var ws = items.map(function (it) {
+      var w = weightOf(it);
+      total += w;
+      return w;
+    });
+    if (total <= 0) return pick(rng, items);
+    var x = rng() * total;
+    for (var i = 0; i < items.length; i++) {
+      x -= ws[i];
+      if (x <= 0) return items[i];
+    }
+    return items[items.length - 1];
+  }
+
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+  function stripEndPunct(s) {
+    return String(s || '').replace(/[。．.!！？?…]+$/g, '');
+  }
+
+  function yearLabel(y) {
+    if (y < 0) return '前' + Math.abs(y) + '年';
+    return y + '年';
+  }
+
+  function segmentForYear(year) {
+    for (var i = 0; i < SEGMENTS.length; i++) {
+      var s = SEGMENTS[i];
+      if (year >= s.from && year < s.to) return s;
+      if (i === SEGMENTS.length - 1 && year === s.to) return s;
+    }
+    /* 轴尾年份落最后一段 */
+    if (year === META.axisEnd) return SEGMENTS[SEGMENTS.length - 1];
+    return null;
+  }
+
+  function regionsForYear(year) {
+    return REGIONS.filter(function (r) { return year >= r.birthFrom; });
+  }
+
+  function progressOf(year) {
+    return (year - META.axisStart) / (META.axisEnd - META.axisStart);
+  }
+
+  function gapWeightsAt(year) {
+    var p = progressOf(year);
+    var a = RULES.gapWeightsEarly;
+    var b = RULES.gapWeightsLate;
+    return {
+      near: a.near + (b.near - a.near) * p,
+      gen: a.gen + (b.gen - a.gen) * p,
+      era: a.era + (b.era - a.era) * p
+    };
+  }
+
+  function rollGap(rng, fromYear) {
+    var w = gapWeightsAt(fromYear);
+    var tiers = RULES.gapTiers.map(function (t) {
+      return { tier: t, weight: w[t.id] || 1 };
+    });
+    var chosen = pickWeighted(rng, tiers, function (x) { return x.weight; }).tier;
+    var span = chosen.min + Math.floor(rng() * (chosen.max - chosen.min + 1));
+    var remain = META.axisEnd - fromYear;
+    if (remain <= 0) return 0;
+    return Math.min(span, remain);
+  }
+
+  function mortalityForBirth(birthYear) {
+    if (birthYear >= (MORTALITY.late && MORTALITY.late.fromYear || 1900)) return MORTALITY.late;
+    if (birthYear < (MORTALITY.early && MORTALITY.early.beforeYear || 1543)) return MORTALITY.early;
+    return MORTALITY.default;
+  }
+
+  function pDeathAtAge(mort, age) {
+    var bands = mort.bands;
+    for (var i = 0; i < bands.length; i++) {
+      if (age <= bands[i].maxAge) return bands[i].p;
+    }
+    return bands[bands.length - 1].p;
+  }
+
+  function rollLifespan(rng, birthYear) {
+    var mort = mortalityForBirth(birthYear);
+    var age = 0;
+    var maxAge = 105;
+    while (age < maxAge) {
+      if (rng() < pDeathAtAge(mort, age)) break;
+      age++;
+      /* 轴尾：活到 axisEnd 那年为止 */
+      if (birthYear + age >= META.axisEnd) break;
+    }
+    return {
+      ageAtDeath: age,
+      deathYear: Math.min(birthYear + age, META.axisEnd),
+      mortality: mort
+    };
+  }
+
+  function primaryLivelihood(rng, region) {
+    var livs = (region.livelihoods || []).filter(function (liv) { return !!SLOTS[liv]; });
+    if (!livs.length) return null;
+    return pick(rng, livs);
+  }
+
+  function slotTablesFor(region, livelihood) {
+    var tables = [SLOTS.generic];
+    if (livelihood && SLOTS[livelihood]) tables.push(SLOTS[livelihood]);
+    /* 经典／现代词表只给农耕生计，避免采集渔猎岛礁串味 */
+    var y = region._yearHint || META.axisStart;
+    if (livelihood === 'farm' && y >= 1500 && SLOTS.classic) tables.push(SLOTS.classic);
+    if (livelihood === 'farm' && y >= 1850 && SLOTS.modern) tables.push(SLOTS.modern);
+    return tables;
+  }
+
+  function fillSlots(rng, text, region, year, livelihood) {
+    region = Object.assign({}, region, { _yearHint: year });
+    var liv = livelihood || primaryLivelihood(rng, region);
+    var tables = slotTablesFor(region, liv);
+    return String(text).replace(/\{([^}]+)\}/g, function (_, key) {
+      if (key === '地名') return region.label;
+      var pool = [];
+      tables.forEach(function (t) {
+        if (t[key]) pool = pool.concat(t[key]);
+      });
+      if (!pool.length) return '…';
+      return pick(rng, pool);
+    });
+  }
+
+  function whenOk(when, ctx) {
+    if (!when) return true;
+    if (when.minAge != null && ctx.age < when.minAge) return false;
+    if (when.maxAge != null && ctx.age > when.maxAge) return false;
+    if (when.segments && when.segments.indexOf(ctx.segmentId) < 0) return false;
+    if (when.regions && when.regions.indexOf(ctx.regionId) < 0) return false;
+    if (when.livelihoods && !when.livelihoods.some(function (l) {
+      return (ctx.livelihoods || []).indexOf(l) >= 0;
+    })) return false;
+    if (when.requireWriting === true && ctx.hasWriting !== true) return false;
+    if (when.requireWriting === false && ctx.hasWriting === true) return false;
+    if (when.tagsAny && !when.tagsAny.some(function (t) {
+      return (ctx.tags || []).indexOf(t) >= 0;
+    })) return false;
+    return true;
+  }
+
+  function hasWriting(region, year) {
+    return region.writingFrom != null && year >= region.writingFrom;
+  }
+
+  function contentPool(segId, kind) {
+    var bag = CONTENT[segId];
+    if (!bag) return [];
+    return bag[kind] || [];
+  }
+
+  function pickContent(rng, kind, ctx, usedIds) {
+    var pool = contentPool(ctx.segmentId, kind).filter(function (item) {
+      if (usedIds[item.id]) return false;
+      return whenOk(item.when, ctx);
+    });
+    if (!pool.length) return null;
+    var item = pick(rng, pool);
+    usedIds[item.id] = true;
+    return item;
+  }
+
+  function applyTemplate(rng, key, region, year) {
+    var list = TEMPLATES[key];
+    if (!list || !list.length) return '';
+    return fillSlots(rng, pick(rng, list), region, year);
+  }
+
+  function buildLife(rng, state, birthYear) {
+    var segs = segmentForYear(birthYear);
+    if (!segs) throw new Error('空白段: year=' + birthYear);
+
+    var candidates = regionsForYear(birthYear);
+    if (!candidates.length) throw new Error('无可用落点: year=' + birthYear);
+    var region = pick(rng, candidates);
+    var livelihood = primaryLivelihood(rng, region);
+    var lifeRoll = rollLifespan(rng, birthYear);
+    var ageAtDeath = lifeRoll.ageAtDeath;
+    var deathYear = lifeRoll.deathYear;
+    var writing = hasWriting(region, birthYear);
+    var used = {};
+    var lines = [];
+    var sources = [];
+    var recapBits = [];
+    var tags = [];
+
+    var ctxBase = {
+      segmentId: segs.id,
+      regionId: region.id,
+      livelihoods: livelihood ? [livelihood] : region.livelihoods,
+      hasWriting: writing,
+      tags: tags
+    };
+
+    function fill(text, year) {
+      return fillSlots(rng, text, region, year, livelihood);
+    }
+    function tmpl(key, year) {
+      var list = TEMPLATES[key];
+      if (!list || !list.length) return '';
+      return fill(pick(rng, list), year);
+    }
+
+    /* 出生 */
+    lines.push({
+      kind: 'birth',
+      age: 0,
+      text: tmpl('birth', birthYear)
+    });
+
+    var isInfantOnly = ageAtDeath <= (RULES.infantMaxAge || 3);
+
+    if (isInfantOnly) {
+      var inf = pickContent(rng, 'daily', Object.assign({}, ctxBase, { age: Math.max(0, ageAtDeath) }), used);
+      if (inf) {
+        lines.push({ kind: 'infant', age: ageAtDeath, text: fill(inf.text, birthYear), id: inf.id });
+        if (inf.recap) recapBits.push(inf.recap);
+        if (inf.source) sources.push(inf.source);
+      } else {
+        lines.push({
+          kind: 'infant',
+          age: Math.max(0, ageAtDeath),
+          text: tmpl('infant', birthYear),
+          fallback: true
+        });
+      }
+      lines.push({
+        kind: 'death',
+        age: ageAtDeath,
+        text: tmpl('infantDeath', deathYear)
+      });
+    } else {
+      /* 童年 */
+      if (ageAtDeath >= 5) {
+        lines.push({
+          kind: 'childhood',
+          age: 7,
+          text: tmpl('childhood', birthYear + 7)
+        });
+      }
+
+      /* 日常 */
+      var dailyAge = Math.min(Math.floor(ageAtDeath * 0.45), ageAtDeath - 1);
+      var daily = pickContent(rng, 'daily', Object.assign({}, ctxBase, { age: dailyAge }), used);
+      if (daily) {
+        lines.push({ kind: 'daily', age: dailyAge, text: fill(daily.text, birthYear + dailyAge), id: daily.id });
+        if (daily.recap) recapBits.push(daily.recap);
+      } else {
+        lines.push({
+          kind: 'daily',
+          age: dailyAge,
+          text: tmpl('daily', birthYear + dailyAge),
+          fallback: true
+        });
+      }
+
+      /* 暖意 */
+      var warmAge = Math.min(Math.floor(ageAtDeath * 0.6), ageAtDeath - 1);
+      var warm = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warmAge }), used);
+      if (warm) {
+        lines.push({ kind: 'warm', age: warmAge, text: fill(warm.text, birthYear + warmAge), id: warm.id });
+        if (warm.recap) recapBits.push(warm.recap);
+      } else if (ageAtDeath >= 10) {
+        lines.push({
+          kind: 'warm',
+          age: warmAge,
+          text: tmpl('warm', birthYear + warmAge),
+          fallback: true
+        });
+      }
+
+      /* 世界层（旁置一句） */
+      var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: warmAge }), used);
+      if (world) {
+        var wtext = fill(world.text, birthYear);
+        lines.push({
+          kind: 'world',
+          age: null,
+          text: wtext,
+          credibility: world.credibility,
+          source: world.source,
+          approx: world.approx,
+          id: world.id
+        });
+        if (world.source) sources.push(world.source);
+        if (world.recap) recapBits.push(world.recap);
+      }
+
+      /* 真人层【待先生定权重】 */
+      if (rng() < (RULES.personHitDefault || 0.215)) {
+        var person = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: warmAge }), used);
+        if (person) {
+          lines.push({
+            kind: 'people',
+            age: null,
+            text: fill(person.text, birthYear),
+            credibility: person.credibility,
+            source: person.source,
+            approx: person.approx,
+            id: person.id
+          });
+          if (person.source) sources.push(person.source);
+          if (person.recap) recapBits.push(person.recap);
+        }
+      }
+
+      /* 抉择 */
+      if (ageAtDeath >= 16) {
+        var chAge = Math.min(Math.floor(ageAtDeath * 0.7), ageAtDeath - 1);
+        var choice = pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: chAge }), used);
+        if (choice && choice.options && choice.options.length >= 2) {
+          var opt = pick(rng, choice.options);
+          var consequence = fill(opt.consequence, birthYear + chAge);
+          var optText = stripEndPunct(fill(opt.text, birthYear + chAge));
+          lines.push({
+            kind: 'choice',
+            age: chAge,
+            text: optText + '，' + stripEndPunct(consequence) + '。',
+            id: choice.id,
+            optionId: opt.id,
+            tags: opt.tags || []
+          });
+          if (choice.recap) recapBits.push(choice.recap);
+          if (opt.tags) tags = tags.concat(opt.tags);
+          /* 印记 */
+          IMPRINTS.forEach(function (im) {
+            var wr = im.writeWhen || {};
+            if (wr.kinds && wr.kinds.indexOf('choice') >= 0) {
+              var need = wr.tags || [];
+              if (!need.length || need.some(function (t) { return (opt.tags || []).indexOf(t) >= 0; })) {
+                state.imprints[im.id] = true;
+              }
+            }
+          });
+        }
+      }
+
+      /* 已有印记可读 */
+      IMPRINTS.forEach(function (im) {
+        if (!state.imprints[im.id]) return;
+        if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
+          lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
+          if (im.recap) recapBits.push(im.recap);
+        }
+      });
+
+      lines.push({
+        kind: 'death',
+        age: ageAtDeath,
+        text: tmpl('death', deathYear)
+      });
+    }
+
+    /* 兜底：任何残留花括号视为错误，替换为中性词 */
+    lines.forEach(function (ln) {
+      if (ln.text && ln.text.indexOf('{') >= 0) {
+        ln.text = fill(ln.text, birthYear);
+        ln.text = ln.text.replace(/\{[^}]+\}/g, '物件');
+      }
+    });
+
+    return {
+      index: state.lives.length + 1,
+      birthYear: birthYear,
+      deathYear: deathYear,
+      ageAtDeath: ageAtDeath,
+      regionId: region.id,
+      regionLabel: region.label,
+      segmentId: segs.id,
+      segmentLabel: segs.label,
+      livelihood: livelihood,
+      livelihoods: region.livelihoods.slice(),
+      hasWriting: writing,
+      writingFrom: region.writingFrom,
+      mortalityCredibility: lifeRoll.mortality.credibility,
+      mortalityBasis: lifeRoll.mortality.basis,
+      lines: lines,
+      sources: sources,
+      recapBits: recapBits,
+      infantOnly: isInfantOnly
+    };
+  }
+
+  function createState(opts) {
+    opts = opts || {};
+    var seed = opts.seed != null ? opts.seed : (Date.now() % 1e9);
+    var startYear = opts.startYear != null ? opts.startYear : META.axisStart;
+    startYear = clamp(startYear, META.axisStart, META.axisEnd - 1);
+    return {
+      seed: seed,
+      rng: mulberry32(seed),
+      yearCursor: startYear,
+      lives: [],
+      imprints: {},
+      ended: false,
+      endReason: null,
+      startYear: startYear
+    };
+  }
+
+  function nextLife(state) {
+    if (state.ended) return null;
+    if (state.yearCursor >= META.axisEnd) {
+      state.ended = true;
+      state.endReason = 'modern';
+      return null;
+    }
+    /* 若已有一世，先推进间隔 */
+    if (state.lives.length) {
+      var last = state.lives[state.lives.length - 1];
+      var gap = rollGap(state.rng, last.deathYear);
+      var nextYear = last.deathYear + Math.max(1, gap);
+      if (nextYear >= META.axisEnd) {
+        state.ended = true;
+        state.endReason = 'modern';
+        return null;
+      }
+      state.yearCursor = nextYear;
+    }
+
+    var life = buildLife(state.rng, state, state.yearCursor);
+    state.lives.push(life);
+    state.yearCursor = life.deathYear;
+    if (life.deathYear >= META.axisEnd) {
+      state.ended = true;
+      state.endReason = 'modern';
+    }
+    return life;
+  }
+
+  function endNow(state) {
+    state.ended = true;
+    state.endReason = 'manual';
+    return recap(state);
+  }
+
+  function runToModern(state, maxSteps) {
+    maxSteps = maxSteps || 500;
+    var n = 0;
+    while (!state.ended && n < maxSteps) {
+      var life = nextLife(state);
+      if (!life && !state.ended) {
+        state.ended = true;
+        state.endReason = 'stuck';
+        break;
+      }
+      n++;
+    }
+    return state;
+  }
+
+  function recap(state) {
+    var lives = state.lives;
+    var regions = {};
+    var segs = {};
+    lives.forEach(function (l) {
+      regions[l.regionLabel] = true;
+      segs[l.segmentLabel] = true;
+    });
+    return {
+      seed: state.seed,
+      startYear: state.startYear,
+      endReason: state.endReason,
+      lifeCount: lives.length,
+      firstYear: lives[0] ? lives[0].birthYear : null,
+      lastYear: lives.length ? lives[lives.length - 1].deathYear : null,
+      regions: Object.keys(regions),
+      segments: Object.keys(segs),
+      lives: lives.map(function (l) {
+        return {
+          index: l.index,
+          birthYear: l.birthYear,
+          deathYear: l.deathYear,
+          ageAtDeath: l.ageAtDeath,
+          regionLabel: l.regionLabel,
+          segmentLabel: l.segmentLabel,
+          hasWriting: l.hasWriting,
+          recapBits: l.recapBits,
+          mortalityBasis: l.mortalityBasis,
+          exactWhen: RECAP.exactWhen,
+          lineStyle: RECAP.lineStyle,
+          sources: l.sources
+        };
+      }),
+      legend: RECAP.legend
+    };
+  }
+
+  /* 供测试：暴露只读检查 */
+  function diagnose() {
+    var gaps = [];
+    SEGMENTS.forEach(function (s) {
+      var c = CONTENT[s.id] || {};
+      ['world', 'people', 'daily', 'warm', 'choices'].forEach(function (k) {
+        if (!(c[k] && c[k].length)) gaps.push(s.id + '.' + k);
+      });
+    });
+    return { segmentCount: SEGMENTS.length, regionCount: REGIONS.length, gaps: gaps };
+  }
+
+  return {
+    META: META,
+    RULES: RULES,
+    RECAP: RECAP,
+    SEGMENTS: SEGMENTS,
+    REGIONS: REGIONS,
+    yearLabel: yearLabel,
+    segmentForYear: segmentForYear,
+    regionsForYear: regionsForYear,
+    createState: createState,
+    nextLife: nextLife,
+    endNow: endNow,
+    runToModern: runToModern,
+    recap: recap,
+    diagnose: diagnose,
+    hasWriting: hasWriting,
+    fillSlots: fillSlots,
+    stripEndPunct: stripEndPunct
+  };
+});
