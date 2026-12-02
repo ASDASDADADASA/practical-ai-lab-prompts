@@ -474,6 +474,31 @@ info('童年／早期语气坏点 ' + toneBad);
 if (toneBad) fail('童年／早期语气仍薄');
 else ok('童年／早期语气无明显串味');
 
+/* 极地／短命渔猎：禁止农田童年串味（收菜／垄间等） */
+var ARCTIC_FARM_LEAK = /收菜|垄间|垄上|菜畦|田埂|麦秸|粪筐|谷种|扬谷|田头|豆荚|稻田|麦田|拔萝卜|浸种/;
+var arcticFarmLeaks = 0;
+for (var seedF = 1; seedF <= 60; seedF++) {
+  var stF = Eng.createState({ seed: seedF });
+  Eng.runToModern(stF, 400);
+  stF.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var arctic = (life.zones || []).indexOf('arctic') >= 0;
+    var wildShort = life.livelihood === 'fish' || life.livelihood === 'forage' || life.livelihood === 'herd' || life.livelihood === 'island';
+    if (!arctic && !(wildShort && life.ageAtDeath < 22)) return;
+    life.lines.forEach(function (ln) {
+      if (!ln.text) return;
+      if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'choice') return;
+      if (ARCTIC_FARM_LEAK.test(ln.text)) {
+        arcticFarmLeaks++;
+        fail('极地／短命野味农田串味 @' + life.regionLabel + '/' + life.livelihood + ' seed=' + seedF + ' 「' + ln.text.slice(0, 28) + '」');
+      }
+    });
+  });
+}
+info('极地／短命农田串味 ' + arcticFarmLeaks);
+if (arcticFarmLeaks) fail('极地／短命世仍泄漏农田句');
+else ok('极地／短命世无农田童年串味');
+
 /* 抉择小说度：提示够长、三项后果互异、长命世常有 ≥1 记 */
 var choiceShort = 0;
 var choiceThinConsec = 0;
@@ -536,44 +561,50 @@ else ok('1900 开局密度可接受');
 if (modernThin > 12) fail('1900 过稀局过多 ' + modernThin);
 else ok('1900 过稀局可控');
 
-/* 连戏／贴身世界：长命世应有承接句；世界层须现场句；抉择后有余波 */
-var linkMissing = 0;
+/* 贴身世界／抉择余波；禁止 sceneContinue 胶水进入已玩世流 */
+var SCENE_GLUE_RE = /还想着刚才|顺着同一条路|方才的决定|刚才的脚印|同一缕烟|话在喉头|压在舌底|刚才碰过的东西|那件事没说完/;
+var glueHits = 0;
 var lectureWorld = 0;
 var worldLines = 0;
 var worldLived = 0;
 var echoMissing = 0;
 var choiceGrown = 0;
+var residueMissing = 0;
 for (var seedA = 1; seedA <= 30; seedA++) {
   var stA = Eng.createState({ seed: seedA });
   Eng.runToModern(stA, 500);
   stA.lives.forEach(function (life) {
-    if (life.infantOnly || life.ageAtDeath < 25) return;
-    var links = life.lines.filter(function (ln) { return ln.link || ln.echo; });
-    if (!links.length) linkMissing++;
+    if (life.infantOnly) return;
+    life.lines.forEach(function (ln) {
+      if (ln.link || SCENE_GLUE_RE.test(ln.text || '')) glueHits++;
+      if (ln.kind === 'world' || ln.kind === 'people') {
+        if (Eng.isLectureText(ln.text, ln.kind)) lectureWorld++;
+      }
+      if (ln.kind === 'world') {
+        worldLines++;
+        if (/你|听见|看见|门口|夜里|井边|渡口|站台|巷|鞋|袋|绳|灯|仓|烟|雨|门|冰|霜|手套/.test(ln.text || '')) worldLived++;
+      }
+    });
+    if (life.ageAtDeath < 25) return;
     var ch = life.lines.filter(function (ln) { return ln.kind === 'choice'; });
     if (ch.length) {
       choiceGrown++;
       if (!life.lines.some(function (ln) { return ln.echo || ln.fromChoice || ln.residue; }) && life.ageAtDeath >= 30) echoMissing++;
+      if (life.ageAtDeath >= 30 && !life.lines.some(function (ln) { return ln.residue; })) residueMissing++;
     }
-    life.lines.forEach(function (ln) {
-      if (ln.kind === 'world' || ln.kind === 'people') {
-        if (Eng.isLectureText(ln.text, ln.kind)) lectureWorld++;
-      }
-      if (ln.kind !== 'world') return;
-      worldLines++;
-      if (/你|听见|看见|门口|夜里|井边|渡口|站台|巷|鞋|袋|绳|灯|仓|烟|雨|门/.test(ln.text || '')) worldLived++;
-    });
   });
 }
-info('缺连戏句 ' + linkMissing + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown);
-if (linkMissing > 12) fail('长命世缺少场景承接过多 ' + linkMissing);
-else ok('长命世常有场景承接');
+info('胶水句 ' + glueHits + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown + '；缺residue ' + residueMissing);
+if (glueHits > 0) fail('已玩世流仍含 sceneContinue 胶水 ' + glueHits);
+else ok('已玩世流无 sceneContinue 胶水');
 if (worldLines && lectureWorld / worldLines > 0.08) fail('讲义世界层占比过高');
 else ok('世界/真人讲义感受控');
 if (worldLines && worldLived / worldLines < 0.55) fail('世界层现场句过少');
 else ok('世界层多为现场句');
 if (choiceGrown && echoMissing / choiceGrown > 0.55) fail('抉择余波过稀');
 else ok('抉择常改写随后日子');
+if (choiceGrown && residueMissing / choiceGrown > 0.35) fail('抉择 authored residue 过稀 ' + residueMissing + '/' + choiceGrown);
+else ok('抉择多走 authored residue');
 
 /* 中局序列化：刷新后抉择队列与世数仍在 */
 var stS = Eng.createState({ seed: 42 });

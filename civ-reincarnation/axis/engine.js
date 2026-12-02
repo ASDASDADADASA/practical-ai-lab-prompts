@@ -338,9 +338,9 @@
   /* 生计×区域串味：日常／暖意／抉择不得把东亚玩具、帆角救漂、田头农具甩到错人生 */
   var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道|竹杯|温蜜水|蜜水/;
   var SAIL_ISLAND_MARK = /帆角|信风|救漂葫芦|舷外|环礁|晒鱼|潮退|救漂|出海的人把帆|迎来的信风/;
-  var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽/;
+  var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽|收菜|垄间|垄上|菜畦|麦秸|粪筐|谷壳|谷子|田垄|稻田|麦田|拔萝卜|浸种|豆荚|畦宽|犁铧/;
   var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
-  var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉/;
+  var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉|收菜|垄间|菜畦/;
   var EAST_ZONE = { east_asia: 1, se_asia: 1 };
   var SAIL_ZONE = { pacific: 1, oceania: 1, se_asia: 1 };
   var NON_EAST_ZONE = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1, europe: 1 };
@@ -354,21 +354,21 @@
     var liv = livs[0] || '';
     var hasEast = zs.some(function (z) { return EAST_ZONE[z]; });
     var allNonEast = zs.length && zs.every(function (z) { return NON_EAST_ZONE[z]; });
+    var arctic = zs.indexOf('arctic') >= 0;
     /* 帆航句只给岛礁／渔猎生计，避免高地园圃人生「把帆角转向信风」 */
     var sailOk = liv === 'island' || liv === 'fish';
     var farmOk = liv === 'farm' || liv === 'garden';
     var huntOk = liv === 'forage' || liv === 'hunt' || liv === 'herd';
+    var wildLiv = liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt';
 
     if (EAST_SETTLED_MARK.test(t)) {
       if (allNonEast) return false;
       if (!hasEast && zs.indexOf('global') < 0) return false;
-      if (zs.indexOf('arctic') >= 0) return false;
+      if (arctic) return false;
     }
-    if (zs.indexOf('arctic') >= 0 && TEMPERATE_MARK.test(t)) return false;
+    if (arctic && (TEMPERATE_MARK.test(t) || FARM_FIELD_MARK.test(t))) return false;
     if (SAIL_ISLAND_MARK.test(t) && !sailOk) return false;
-    if (FARM_FIELD_MARK.test(t) && !farmOk && (liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt')) {
-      return false;
-    }
+    if (FARM_FIELD_MARK.test(t) && !farmOk && wildLiv) return false;
     if (HUNT_WILD_MARK.test(t) && farmOk && !huntOk) return false;
     return true;
   }
@@ -834,27 +834,18 @@
       }
 
       function emitConnected(plan) {
-        var prevHad = false;
         var i;
         for (i = 0; i < plan.length; i++) {
           var beat = plan[i];
           ctxBase.tags = life.tags;
-          if (prevHad && rng() < 0.62) {
-            var link = tmpl('sceneContinue', birthYear + beat.age);
-            if (link) {
-              lines.push({ kind: 'daily', age: beat.age, text: link, link: true, stage: beat.stage });
-            }
-          }
+          /* 不再插入 sceneContinue 胶水句；连戏靠年龄序与抉择余波 */
           var item = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, beat.age, beat.stage, fill);
           if (item) {
             noteItem(item);
-            prevHad = true;
           } else if (beat.stage === 'child') {
             lines.push({ kind: 'childhood', age: beat.age, text: tmpl('childhood', birthYear + beat.age), fallback: true });
-            prevHad = true;
           } else if (i === 0) {
             lines.push({ kind: 'daily', age: beat.age, text: tmpl('daily', birthYear + beat.age), fallback: true });
-            prevHad = true;
           }
         }
       }
@@ -1115,15 +1106,10 @@
     }
 
     var late = life._latePlan || [];
-    var prev = true;
     var li;
     for (li = 0; li < late.length; li++) {
       var beat = late[li];
-      if (prev && rng() < 0.62) {
-        var link = tmpl('sceneContinue', birthYear + beat.age);
-        if (link) life.lines.push({ kind: 'daily', age: beat.age, text: link, link: true, stage: beat.stage });
-      }
-      /* 晚拍前几拍仍优先抉择余波，让后半生被改写 */
+      /* 晚拍前几拍仍优先抉择余波；不插入 sceneContinue 胶水 */
       var prefer = li < 2 ? { preferResidue: true } : {};
       var item = pushContentLine(
         life.lines, rng, 'daily',
@@ -1143,7 +1129,6 @@
             lastLn.echo = true;
           }
         }
-        prev = true;
       }
     }
 
