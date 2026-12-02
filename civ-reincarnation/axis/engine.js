@@ -97,11 +97,17 @@
     return Math.abs((seed || 0) | 0) % 11;
   }
 
-  function pickSceneText(item, seed) {
+  function pickSceneText(item, seed, usedTexts) {
     if (!item) return '';
     var vars = item.variants;
     if (vars && vars.length > 1) {
-      return vars[seedSceneLane(seed) % vars.length];
+      var start = seedSceneLane(seed) % vars.length;
+      var i;
+      for (i = 0; i < vars.length; i++) {
+        var cand = vars[(start + i) % vars.length];
+        if (!usedTexts || !usedTexts[cand]) return cand;
+      }
+      return vars[start];
     }
     return item.text || '';
   }
@@ -447,6 +453,24 @@
     /* 河滩赶羊／牵绳防羊只给牧人；共用 youth 池不得把羊羔甩进渔猎世 */
     if (/牧杖拨开河滩芦苇|走散的羊羔赶回|牵绳绕腕.*防羊/.test(t) && liv !== 'herd') return false;
     if (/牵绳绕腕.*防羊|防羊受惊/.test(t) && ctx.herdFlock && ctx.herdFlock !== 'sheep') return false;
+    /* 羊羔／羊奶／刚挤的奶／跟着羊群／牛犊玩耍只给牧人；园圃不得串牧童戏 */
+    if ((/羊羔|羊奶|刚挤的奶|跟着羊群|牛棚角落|给牛犊|捡回掉下的绒毛/.test(t)) && liv !== 'herd') return false;
+    /* 亚马孙园圃：禁草帽蛐蛐、黄瓜、挤奶、老花镜 */
+    if (ctx.regionId === 'amazon_basin' && /草帽|蛐蛐|黄瓜|刚挤的奶|秸秆|老花镜|羊群|豆荚/.test(t)) return false;
+    /* 新几内亚高地：禁椰子／草帽（海岸与温带物） */
+    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓/.test(t)) return false;
+    /* 南部非洲：禁核桃 */
+    if (ctx.regionId === 'southern_africa' && /核桃/.test(t)) return false;
+    /* 中亚草原：禁棕榈 */
+    if (ctx.regionId === 'central_asia_steppe' && /棕榈/.test(t)) return false;
+    /* 岛礁渔猎：禁兔耳影戏 */
+    if ((liv === 'fish' || liv === 'island') && /兔耳/.test(t)) return false;
+    /* 采集世酿酒用皮囊，禁缸盖气压；禁牧场篱笆串进采集 */
+    if (liv === 'forage' && /缸盖被气压|酿酒，缸|牧场篱笆/.test(t)) return false;
+    /* 纸钱／清明／老花镜需书写与后世 */
+    if (/纸钱|清明|老花镜/.test(t) && (ctx.hasWriting !== true || (ctx.year != null && ctx.year < 200))) return false;
+    /* 近东早期禁竹笛／白菜串味 */
+    if ((ctx.regionId === 'mesopotamia' || ctx.regionId === 'levant') && /竹笛|白菜|筛米/.test(t)) return false;
     /* 欧洲近世：禁窗纸与火把夜巡（玻璃窗／煤油灯年代） */
     if (zs.indexOf('europe') >= 0 && ctx.year != null && ctx.year >= 1850) {
       if (/窗纸|火把/.test(t)) return false;
@@ -687,7 +711,18 @@
     if (kind === 'daily') {
       displayKind = stage || 'daily';
     }
-    var scene = pickSceneText(item, ctx && ctx.seed);
+    var scene = pickSceneText(item, ctx && ctx.seed, ctx && ctx.runUsedText);
+    if (scene && !livelihoodOk({ text: scene }, ctx, kind)) {
+      var altOk = null;
+      var vars = item.variants || [];
+      for (var vi = 0; vi < vars.length; vi++) {
+        if (livelihoodOk({ text: vars[vi] }, ctx, kind) && !(ctx.runUsedText && ctx.runUsedText[vars[vi]])) {
+          altOk = vars[vi];
+          break;
+        }
+      }
+      scene = altOk || item.text;
+    }
     var filled = fillFn(scene || item.text, birthYear + (age || 0));
     if (ctx.runUsedText && filled) ctx.runUsedText[filled] = true;
     var entry = {
@@ -1097,7 +1132,7 @@
           var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
           if (world && !isLectureText(world.text, 'world')) {
             lines.push({
-              kind: 'world', age: besideAge, text: fill(pickSceneText(world, state.seed), birthYear + besideAge),
+              kind: 'world', age: besideAge, text: fill(pickSceneText(world, state.seed, state.usedContentTexts), birthYear + besideAge),
               credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
             });
             noteItem(world);
@@ -1105,11 +1140,22 @@
             /* 分区库未命中：不回退泛门口／渡口 worldBeside；可改贴真人，否则跳过世界拍 */
             var personFirst = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
             if (personFirst && !isLectureText(personFirst.text, 'people')) {
-              lines.push({
-                kind: 'people', age: besideAge, text: fill(pickSceneText(personFirst, state.seed), birthYear + besideAge),
-                credibility: personFirst.credibility, source: personFirst.source, approx: personFirst.approx, id: personFirst.id
-              });
-              noteItem(personFirst);
+              var p1 = fill(pickSceneText(personFirst, state.seed, state.usedContentTexts), birthYear + besideAge);
+              if (state.usedContentTexts && state.usedContentTexts[p1] && personFirst.variants) {
+                var v1;
+                for (v1 = 0; v1 < personFirst.variants.length; v1++) {
+                  var t1 = fill(personFirst.variants[v1], birthYear + besideAge);
+                  if (!state.usedContentTexts[t1] && !isLectureText(t1, 'people')) { p1 = t1; break; }
+                }
+              }
+              if (!(state.usedContentTexts && state.usedContentTexts[p1])) {
+                if (state.usedContentTexts) state.usedContentTexts[p1] = true;
+                lines.push({
+                  kind: 'people', age: besideAge, text: p1,
+                  credibility: personFirst.credibility, source: personFirst.source, approx: personFirst.approx, id: personFirst.id
+                });
+                noteItem(personFirst);
+              }
             }
           }
         }
@@ -1118,12 +1164,23 @@
         if (rng() < personP) {
           var person = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
           if (person && !isLectureText(person.text, 'people')) {
-            lines.push({
-              kind: 'people', age: Math.min(ageAtDeath - 1, besideAge + 3),
-              text: fill(pickSceneText(person, state.seed), birthYear + besideAge),
-              credibility: person.credibility, source: person.source, approx: person.approx, id: person.id
-            });
-            noteItem(person);
+            var p2 = fill(pickSceneText(person, state.seed, state.usedContentTexts), birthYear + besideAge);
+            if (state.usedContentTexts && state.usedContentTexts[p2] && person.variants) {
+              var v2;
+              for (v2 = 0; v2 < person.variants.length; v2++) {
+                var t2 = fill(person.variants[v2], birthYear + besideAge);
+                if (!state.usedContentTexts[t2] && !isLectureText(t2, 'people')) { p2 = t2; break; }
+              }
+            }
+            if (!(state.usedContentTexts && state.usedContentTexts[p2])) {
+              if (state.usedContentTexts) state.usedContentTexts[p2] = true;
+              lines.push({
+                kind: 'people', age: Math.min(ageAtDeath - 1, besideAge + 3),
+                text: p2,
+                credibility: person.credibility, source: person.source, approx: person.approx, id: person.id
+              });
+              noteItem(person);
+            }
           }
         }
       }
@@ -1373,18 +1430,24 @@
     var besideAge = warmAge;
     var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
     if (world && !isLectureText(world.text, 'world')) {
+      var wTxt = fill(pickSceneText(world, state.seed, state.usedContentTexts), birthYear + besideAge);
+      if (state.usedContentTexts) state.usedContentTexts[wTxt] = true;
       life.lines.push({
-        kind: 'world', age: besideAge, text: fill(pickSceneText(world, state.seed), birthYear + besideAge),
+        kind: 'world', age: besideAge, text: wTxt,
         credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
       });
     } else {
       /* 无分区世界句则跳过；禁止泛门口／渡口 worldBeside 回退 */
       var personBeside = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
       if (personBeside && !isLectureText(personBeside.text, 'people')) {
-        life.lines.push({
-          kind: 'people', age: besideAge, text: fill(pickSceneText(personBeside, state.seed), birthYear + besideAge),
-          credibility: personBeside.credibility, source: personBeside.source, approx: personBeside.approx, id: personBeside.id
-        });
+        var pbTxt = fill(pickSceneText(personBeside, state.seed, state.usedContentTexts), birthYear + besideAge);
+        if (!(state.usedContentTexts && state.usedContentTexts[pbTxt])) {
+          if (state.usedContentTexts) state.usedContentTexts[pbTxt] = true;
+          life.lines.push({
+            kind: 'people', age: besideAge, text: pbTxt,
+            credibility: personBeside.credibility, source: personBeside.source, approx: personBeside.approx, id: personBeside.id
+          });
+        }
       }
     }
 

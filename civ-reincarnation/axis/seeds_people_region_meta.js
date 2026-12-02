@@ -2079,7 +2079,7 @@ module.exports = {
     ],
     "australia_arid": [
       {
-        "text": "牧场篱笆缺口，你帮对方把洒落的草籽收进皮袋。",
+        "text": "刺丛缺口边，你帮对方把洒落的草籽收进皮袋。",
         "livelihoods": [
           "forage"
         ],
