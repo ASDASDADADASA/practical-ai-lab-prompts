@@ -32,7 +32,7 @@ TL.SEGMENTS.forEach(function (s) {
   });
   if ((c.daily || []).length < 200) fail(s.id + '.daily <200');
   if ((c.warm || []).length < 60) fail(s.id + '.warm <60');
-  if ((c.choices || []).length < 30) fail(s.id + '.choices <30');
+  if ((c.choices || []).length < 50) fail(s.id + '.choices <50');
   if ((c.world || []).length < 12) fail(s.id + '.world <12');
   if ((c.people || []).length < 12) fail(s.id + '.people <12');
 });
@@ -296,6 +296,52 @@ for (var seedT = 1; seedT <= 40; seedT++) {
 info('童年／早期语气坏点 ' + toneBad);
 if (toneBad) fail('童年／早期语气仍薄');
 else ok('童年／早期语气无明显串味');
+
+/* 抉择小说度：提示够长、三项后果互异、长命世常有 ≥1 记 */
+var choiceShort = 0;
+var choiceThinConsec = 0;
+var choiceGrown = 0;
+var choiceHits = 0;
+var choiceLongLifeDual = 0;
+var choiceLongLife = 0;
+for (var seedC = 1; seedC <= 30; seedC++) {
+  var stC = Eng.createState({ seed: seedC });
+  Eng.runToModern(stC, 500);
+  stC.lives.forEach(function (life) {
+    if (life.infantOnly || life.ageAtDeath < (TL.RULES.choiceMinAge || 14)) return;
+    choiceGrown++;
+    var chLines = life.lines.filter(function (ln) { return ln.kind === 'choice'; });
+    if (chLines.length) choiceHits++;
+    if (life.ageAtDeath >= 40) {
+      choiceLongLife++;
+      if (chLines.length >= 2) choiceLongLifeDual++;
+    }
+  });
+}
+TL.SEGMENTS.forEach(function (seg) {
+  (TL.CONTENT[seg.id].choices || []).forEach(function (ch) {
+    if (!ch.text || ch.text.length < 16) choiceShort++;
+    if (!ch.options || ch.options.length < 3) choiceThinConsec++;
+    else {
+      var uniq = {};
+      ch.options.forEach(function (o) { uniq[o.consequence || ''] = 1; });
+      if (Object.keys(uniq).length < 3) choiceThinConsec++;
+    }
+  });
+});
+var choiceRate = choiceGrown ? choiceHits / choiceGrown : 0;
+var dualRate = choiceLongLife ? choiceLongLifeDual / choiceLongLife : 0;
+info('抉择命中率 ' + (100 * choiceRate).toFixed(1) + '%；长命双抉择 ' + (100 * dualRate).toFixed(1) + '%');
+info('短提示抉择 ' + choiceShort + '；后果不互异 ' + choiceThinConsec);
+if (choiceRate < 0.7) fail('抉择过稀');
+else ok('抉择场次密度可接受');
+if (dualRate < 0.45) fail('长命世双抉择过少');
+else ok('长命世常有第二抉择');
+/* 允许旧库短提示垫底，但小说度库应把短提示占比压下去 */
+var totalCh = 0;
+TL.SEGMENTS.forEach(function (seg) { totalCh += (TL.CONTENT[seg.id].choices || []).length; });
+if (choiceShort > totalCh * 0.55) fail('短提示抉择占比过高');
+else ok('抉择提示长度结构可接受');
 
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);

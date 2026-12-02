@@ -17,6 +17,7 @@ var handX = require('./seeds_handcraft_extra.js');
 var handCells = require('./seeds_handcraft_cells.js');
 var zoneBanks = require('./seeds_zone_banks.js');
 var childhoodEra = require('./seeds_childhood_era.js');
+var choicesNovel = require('./seeds_choices_novel.js');
 var expand = require('./expand_phrases.js');
 /* mega 降为可选尾随；默认不用，改走手写细胞 */
 
@@ -392,7 +393,12 @@ function buildPools() {
     andes: expand.unique(scrub(handX.andes || [])),
     pacific: expand.unique(scrub(handX.pacific || [])),
     africa: expand.unique(scrub(handX.africa || [])),
-    choices: (island.choices || []).concat(choicesExtra.choices || [])
+    /* 小说度抉择优先；旧库只收足够长的提示，避免短 stub 占满段池 */
+    choices: (choicesNovel.choices || []).concat(
+      (island.choices || []).concat(choicesExtra.choices || []).filter(function (c) {
+        return c && c.text && c.text.length >= 16 && c.options && c.options.length >= 3;
+      })
+    )
   };
 }
 
@@ -499,15 +505,22 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     };
   });
 
-  /* 抉择：每段 45 张，轮转种子库 */
+  /* 抉择：每段 70 张；小说度库优先并保留 livelihoods/zones */
   var choices = [];
-  for (var c = 0; c < 45; c++) {
-    var src = pools.choices[(idx * 45 + c) % pools.choices.length];
+  var choiceN = 70;
+  for (var c = 0; c < choiceN; c++) {
+    var src = pools.choices[(idx * choiceN + c) % pools.choices.length];
+    var when = { minAge: 14 };
+    if (src.when) {
+      if (src.when.livelihoods) when.livelihoods = src.when.livelihoods.slice();
+      if (src.when.zones) when.zones = src.when.zones.slice();
+      if (src.when.minAge != null) when.minAge = src.when.minAge;
+    }
     choices.push({
       id: sid + '_c_' + String(c + 1).padStart(3, '0'),
       text: src.text,
       credibility: 'fiction',
-      when: { minAge: 14 },
+      when: when,
       options: src.options.map(function (o) {
         return { id: o.id, text: o.text, consequence: o.consequence, tags: o.tags || [] };
       }),

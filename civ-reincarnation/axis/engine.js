@@ -337,11 +337,23 @@
 
   function finishLifeTail(life, state, rng, region, birthYear, ageAtDeath, deathYear, fill, deferChoice, used, ctxBase) {
     var tags = life.tags || [];
-    /* 抉择：可延后给 UI 交互 */
+    /* 抉择：可延后给 UI 交互；长命世可先落一记中年抉择，再挂开局抉择 */
     var openChoice = null;
     if (ageAtDeath >= (RULES.choiceMinAge || 14)) {
-      var chAge = Math.min(Math.floor(ageAtDeath * 0.7), ageAtDeath - 1);
-      var choice = pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: chAge, tags: tags }), used);
+      function rollChoice(atAge) {
+        return pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: atAge, tags: tags }), used);
+      }
+      /* 长命：先自动落一记较早抉择，增加场次密度 */
+      if (ageAtDeath >= 40) {
+        var earlyAge = Math.min(Math.max(16, Math.floor(ageAtDeath * 0.35)), ageAtDeath - 2);
+        var earlyChoice = rollChoice(earlyAge);
+        if (earlyChoice && earlyChoice.options && earlyChoice.options.length >= 2) {
+          var earlyOpt = pick(rng, earlyChoice.options);
+          appendChoiceOutcome(life, state, rng, earlyChoice, earlyOpt, earlyAge, region, birthYear, life.livelihood, fill);
+        }
+      }
+      var chAge = Math.min(Math.floor(ageAtDeath * 0.72), ageAtDeath - 1);
+      var choice = rollChoice(chAge);
       if (choice && choice.options && choice.options.length >= 2) {
         var prompt = fill(choice.text || '这一世你得选一次', birthYear + chAge);
         openChoice = {
