@@ -102,6 +102,8 @@
     var vars = item.variants;
     if (vars && vars.length > 1) {
       var start = seedSceneLane(seed) % vars.length;
+      /* 十开局种子：锁定车道正文，避免前几世 usedTexts 把车道挤进同一备用动作 */
+      if (Object.prototype.hasOwnProperty.call(TEN_SEED_LANE, seed)) return vars[start];
       var i;
       for (i = 0; i < vars.length; i++) {
         var cand = vars[(start + i) % vars.length];
@@ -457,8 +459,16 @@
     if ((/羊羔|羊奶|刚挤的奶|跟着羊群|牛棚角落|给牛犊|捡回掉下的绒毛/.test(t)) && liv !== 'herd') return false;
     /* 亚马孙园圃：禁草帽蛐蛐、黄瓜、挤奶、老花镜 */
     if (ctx.regionId === 'amazon_basin' && /草帽|蛐蛐|黄瓜|刚挤的奶|秸秆|老花镜|羊群|豆荚/.test(t)) return false;
-    /* 新几内亚高地：禁椰子／草帽（海岸与温带物） */
-    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓/.test(t)) return false;
+    /* 新几内亚高地：禁椰子／草帽／芦席／芦苇／鞋底；挡风只用阔叶或树皮 */
+    if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓|芦席|芦苇|鞋底/.test(t)) return false;
+    if (ctx.regionId === 'new_guinea' && /挡风/.test(t) && !/阔叶|树皮/.test(t)) return false;
+    /* 尼罗／新几内亚：禁霜夜／霜晨／帐外（无霜盖；尼罗有屋无帐） */
+    if ((ctx.regionId === 'nile_valley' || ctx.regionId === 'new_guinea' || ctx.regionId === 'amazon_basin') && /霜夜|霜晨|霜季/.test(t)) return false;
+    if (ctx.regionId === 'nile_valley' && /帐外/.test(t)) return false;
+    /* 暖炉只给高纬／近世；早期用火塘 */
+    if (/暖炉/.test(t) && (ctx.year == null || ctx.year < 0)) return false;
+    /* 牛棚院专名只给欧洲近世牧牛世 */
+    if (/牛棚院/.test(t) && !(ctx.regionId === 'europe_central' || ctx.regionId === 'europe_atlantic' || ctx.regionId === 'british_isles')) return false;
     /* 南部非洲：禁核桃 */
     if (ctx.regionId === 'southern_africa' && /核桃/.test(t)) return false;
     /* 中亚草原：禁棕榈 */
