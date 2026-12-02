@@ -12,6 +12,7 @@ var stages = require('./seeds_stages_extra.js');
 var choicesExtra = require('./seeds_choices_extra.js');
 var worldPad = require('./seeds_world_people_pad.js');
 var eraFlavor = require('./seeds_era_flavor.js');
+var hand = require('./seeds_handcrafted.js');
 var expand = require('./expand_phrases.js');
 var mega = require('./expand_mega.js');
 
@@ -19,6 +20,8 @@ var FORAGE_LIV = ['forage', 'fish', 'herd', 'garden', 'island'];
 var FARM_LIV = ['farm', 'garden'];
 var LEAK_RE = /田埂|麦收|织布|守铺|油灯|工牌|车间|上工|教室|饭盒|西红柿|番茄/;
 var AWKWARD_RE = /汤掖好|被角又热|被角倒掉|被角移远|被角重新灌满|汤倒掉|汤移远|汤重新灌满|宽估并置|无名的手艺|放回原处。$/;
+var FESTIVAL_LEAK_RE = /重阳|端午|春节|元宵|寿面|龙灯|月饼|粽子|清明扫墓|福字|春联|对联|年夜饭|腊八/;
+var CHILD_LEAK_RE = /铁件|铁砧|风箱|车床|工牌|车间|电报|收音机|煤油|马掌|竹筹|火漆|算盘|文书/;
 
 function scrub(arr) {
   return (arr || []).filter(function (s) {
@@ -296,27 +299,38 @@ function tagDaily(text, stage, livelihoods, minAge, maxAge) {
 
 function buildPools() {
   var by = expand.buildExtraDailyByLivelihood();
+  /* mega 只作尾随补量，手写种子优先 */
   var big = mega.buildMegaByLivelihood();
-  var extraWarm = expand.unique(expand.buildExtraWarm().concat(mega.buildMegaWarm()).concat(scrub(stages.warm_extra)));
-  var extraInfant = expand.unique(expand.buildExtraInfant().concat(mega.buildMegaInfant()).concat(scrub(stages.infant)));
+  var extraWarm = expand.unique(
+    scrub(hand.warm)
+      .concat(expand.buildExtraWarm())
+      .concat(scrub(stages.warm_extra))
+      .concat(mega.buildMegaWarm().slice(0, 40))
+  );
+  var extraInfant = expand.unique(
+    scrub(hand.infant)
+      .concat(expand.buildExtraInfant())
+      .concat(scrub(stages.infant))
+      .concat(mega.buildMegaInfant().slice(0, 20))
+  );
 
   return {
-    forage: expand.unique(scrub(forage.daily_forage).concat(by.forage, big.forage, scrub(stages.work_wild), by.care.slice(0, 80))),
-    fish: expand.unique(scrub(forage.daily_fish).concat(by.fish, big.fish, scrub(island.daily_island))),
-    herd: expand.unique(scrub(farm.daily_herd).concat(by.herd, big.herd)),
-    garden: expand.unique(scrub(farm.daily_garden).concat(by.garden, big.garden)),
-    island: expand.unique(scrub(island.daily_island).concat(by.island, big.island)),
-    farm: expand.unique(scrub(farm.daily_farm).concat(scrub(farm.work), by.farm, big.farm, scrub(stages.work_settled))),
-    classic: expand.unique(scrub(farm.daily_classic).concat(by.classic, big.classic)),
-    modern: expand.unique(scrub(farm.daily_modern).concat(by.modern, big.modern)),
+    forage: expand.unique(scrub(hand.forage).concat(scrub(forage.daily_forage), by.forage, scrub(stages.work_wild), big.forage.slice(0, 60))),
+    fish: expand.unique(scrub(hand.fish).concat(scrub(forage.daily_fish), by.fish, scrub(island.daily_island), big.fish.slice(0, 40))),
+    herd: expand.unique(scrub(hand.herd).concat(scrub(farm.daily_herd), by.herd, big.herd.slice(0, 40))),
+    garden: expand.unique(scrub(hand.garden).concat(scrub(farm.daily_garden), by.garden, big.garden.slice(0, 40))),
+    island: expand.unique(scrub(hand.island).concat(scrub(island.daily_island), by.island, big.island.slice(0, 30))),
+    farm: expand.unique(scrub(hand.farm).concat(scrub(farm.daily_farm), scrub(farm.work), by.farm, scrub(stages.work_settled), big.farm.slice(0, 60))),
+    classic: expand.unique(scrub(hand.classic).concat(scrub(farm.daily_classic), by.classic, big.classic.slice(0, 40))),
+    modern: expand.unique(scrub(hand.modern).concat(scrub(farm.daily_modern), by.modern, big.modern.slice(0, 40))),
     warmWild: expand.unique(scrub(forage.warm_wild).concat(extraWarm)),
     warmSettled: expand.unique(scrub(farm.warm_settled).concat(extraWarm)),
     infant: expand.unique(scrub(forage.infant).concat(extraInfant)),
-    child: expand.unique(scrub(forage.child).concat(scrub(stages.child), scrub(stages.youth))),
-    old: expand.unique(scrub(forage.old).concat(scrub(stages.old), by.care.slice(40, 120), big.care.slice(0, 80))),
-    illness: expand.unique(scrub(forage.illness).concat(scrub(stages.illness), by.care.slice(120, 200))),
-    festival: expand.unique(scrub(forage.festival).concat(scrub(stages.festival), by.care.slice(200, 280))),
-    family: expand.unique(scrub(farm.family).concat(scrub(stages.family), by.care.slice(280))),
+    child: expand.unique(scrub(hand.child).concat(scrub(hand.youth), scrub(forage.child), scrub(stages.child), scrub(stages.youth))).filter(function (t) { return !CHILD_LEAK_RE.test(t); }),
+    old: expand.unique(scrub(hand.old).concat(scrub(forage.old), scrub(stages.old), by.care.slice(40, 120))),
+    illness: expand.unique(scrub(hand.illness).concat(scrub(forage.illness), scrub(stages.illness), by.care.slice(120, 200))),
+    festival: expand.unique(scrub(hand.festival).concat(scrub(forage.festival), scrub(stages.festival), by.care.slice(200, 280))).filter(function (t) { return !FESTIVAL_LEAK_RE.test(t); }),
+    family: expand.unique(scrub(hand.family).concat(scrub(farm.family), scrub(stages.family), by.care.slice(280))),
     deathMoment: expand.unique(scrub(eraFlavor.shortLife || [])),
     eraEarly: expand.unique(scrub(eraFlavor.early || [])),
     eraMiddle: expand.unique(scrub(eraFlavor.middle || [])),
@@ -385,17 +399,19 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   /* 人生阶段专库 */
   pushDaily(takeUnique(shuffle(pools.infant, idx + 3), 20, usedGlobal), 'infant', null, 0, 5);
   pushDaily(takeUnique(shuffle(pools.child, idx + 4), 35, usedGlobal), 'child', null, 5, 18);
-  pushDaily(takeUnique(shuffle(pools.family, idx + 5), 28, usedGlobal), 'family', FARM_LIV.concat(['herd']), 16, 70);
+  /* 家庭不限农耕：渔猎采集也有照看幼小与分食 */
+  pushDaily(takeUnique(shuffle(pools.family, idx + 5), 28, usedGlobal), 'family', null, 16, 70);
   pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 18, usedGlobal), 'festival', null, 8, 90);
   pushDaily(takeUnique(shuffle(pools.illness, idx + 7), 28, usedGlobal), 'illness', null, 1, 95);
   pushDaily(takeUnique(shuffle(pools.old, idx + 8), 28, usedGlobal), 'old', null, 55, 100);
   pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 3);
 
   /* 时代感专库 */
+  /* 时代味种子：早期可跟多方生计；中后段偏文书/市井的只给 farm，避免岛礁安第斯串竹筹火漆 */
   if (era < 9) {
     pushDaily(takeUnique(shuffle(pools.eraEarly, idx + 17), 24, usedGlobal), 'adult', ['forage', 'fish', 'herd', 'island', 'farm'], 8, 90);
   } else if (era < 18) {
-    pushDaily(takeUnique(shuffle(pools.eraMiddle, idx + 17), 24, usedGlobal), 'adult', ['farm', 'garden', 'herd', 'fish'], 10, 90);
+    pushDaily(takeUnique(shuffle(pools.eraMiddle, idx + 17), 24, usedGlobal), 'adult', ['farm'], 10, 90);
   } else {
     pushDaily(takeUnique(shuffle(pools.eraLate, idx + 17), 24, usedGlobal), 'adult', ['farm'], 12, 90);
   }
@@ -439,13 +455,47 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   });
   var pad = worldPad[sid] || { world: [], people: [] };
   pad.world.forEach(function (item) {
-    if (world.length >= 12) return;
+    if (world.length >= 16) return;
     world.push(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item));
   });
   pad.people.forEach(function (item) {
-    if (people.length >= 12) return;
+    if (people.length >= 14) return;
     people.push(Object.assign({ id: sid + '_people_' + String(people.length + 1).padStart(2, '0') }, item));
   });
+
+  /* 门槛补足：每条措辞不同，避免同句复制 */
+  var worldFill = [
+    '远距离消息靠脚程与口信，到岸时细节往往已对不上。',
+    '无同期本地文字的地方，人仍在渔猎、耕作或放牧。',
+    '疾病与创伤的结局，很少被写成有钱就能改。',
+    '营地与城邑都要解决饮水、燃料与垃圾出路。',
+    '收成波动会牵动粮价、迁徙与雇工去留（细节因地而异）。',
+    '边地市集上，货物比法令先到达。',
+    '战乱年份里，路比城墙更先坏掉。',
+    '普通人的日子围着季节转，大事件只是偶尔擦边。'
+  ];
+  var peopleFill = [
+    '守夜的人只留下一个称呼，没有姓。',
+    '跑腿送信的人靴底磨穿，却很少进史书。',
+    '会治小伤的人用草药换粮食。',
+    '摆渡人按水位改价，账记在木棍刻痕上。',
+    '学徒把手烫出泡，师傅只教手法。',
+    '市集尾声收摊的人先收盐后收布。',
+    '译员站在两造中间，两边都盯着他的嘴。',
+    '守粮的人夜里不敢睡死。'
+  ];
+  var wi = 0;
+  while (world.length < 12 && wi < worldFill.length) {
+    world.push(approx(seg.label + '年间，' + worldFill[wi], '本段年代宽估', '社会史常见机制（非单点年表）', worldFill[wi].slice(0, 12)));
+    world[world.length - 1].id = sid + '_world_' + String(world.length).padStart(2, '0');
+    wi++;
+  }
+  var pi = 0;
+  while (people.length < 12 && pi < peopleFill.length) {
+    people.push(personApprox(peopleFill[pi] + '（' + seg.label + '）', '本段年代宽估', '无名劳动者传统'));
+    people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
+    pi++;
+  }
 
   return {
     world: world,

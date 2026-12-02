@@ -276,7 +276,94 @@
     return fillSlots(rng, pick(rng, list), region, year);
   }
 
-  function buildLife(rng, state, birthYear) {
+  function appendChoiceOutcome(life, state, rng, choice, opt, chAge, region, birthYear, livelihood, fill) {
+    var consequence = fill(opt.consequence, birthYear + chAge);
+    var optText = stripEndPunct(fill(opt.text, birthYear + chAge));
+    life.lines.push({
+      kind: 'choice',
+      age: chAge,
+      text: optText + '，' + stripEndPunct(consequence) + '。',
+      id: choice.id,
+      optionId: opt.id,
+      tags: opt.tags || []
+    });
+    if (choice.recap) life.recapBits.push(choice.recap);
+    if (opt.tags) {
+      opt.tags.forEach(function (t) {
+        if (life.tags.indexOf(t) < 0) life.tags.push(t);
+      });
+    }
+    IMPRINTS.forEach(function (im) {
+      var wr = im.writeWhen || {};
+      if (wr.kinds && wr.kinds.indexOf('choice') >= 0) {
+        var need = wr.tags || [];
+        if (!need.length || need.some(function (t) { return (opt.tags || []).indexOf(t) >= 0; })) {
+          state.imprints[im.id] = true;
+        }
+      }
+    });
+  }
+
+  function finishLifeTail(life, state, rng, region, birthYear, ageAtDeath, deathYear, fill, deferChoice, used, ctxBase) {
+    var tags = life.tags || [];
+    /* 抉择：可延后给 UI 交互 */
+    var openChoice = null;
+    if (ageAtDeath >= (RULES.choiceMinAge || 14)) {
+      var chAge = Math.min(Math.floor(ageAtDeath * 0.7), ageAtDeath - 1);
+      var choice = pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: chAge, tags: tags }), used);
+      if (choice && choice.options && choice.options.length >= 2) {
+        var prompt = fill(choice.text || '这一世你得选一次', birthYear + chAge);
+        openChoice = {
+          id: choice.id,
+          age: chAge,
+          prompt: stripEndPunct(prompt),
+          options: choice.options.map(function (o) {
+            return {
+              id: o.id,
+              text: fill(o.text, birthYear + chAge),
+              consequence: fill(o.consequence, birthYear + chAge),
+              tags: o.tags || []
+            };
+          }),
+          _raw: choice
+        };
+        if (!deferChoice) {
+          var opt = pick(rng, choice.options);
+          appendChoiceOutcome(life, state, rng, choice, opt, chAge, region, birthYear, life.livelihood, fill);
+          openChoice = null;
+        }
+      }
+    }
+
+    IMPRINTS.forEach(function (im) {
+      if (state.imprints[im.id] !== true) return;
+      if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
+        life.lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
+        if (im.recap) life.recapBits.push(im.recap);
+        state.imprints[im.id] = 'shown';
+      }
+    });
+
+    if (!openChoice) {
+      life.lines.push({
+        kind: 'death',
+        age: ageAtDeath,
+        text: fill(pick(rng, TEMPLATES.death || ['你合上眼。']), deathYear)
+      });
+      life.complete = true;
+    } else {
+      life.openChoice = openChoice;
+      life.complete = false;
+      life._deathYear = deathYear;
+      life._ageAtDeath = ageAtDeath;
+      life._region = region;
+      life._birthYear = birthYear;
+    }
+  }
+
+  function buildLife(rng, state, birthYear, opts) {
+    opts = opts || {};
+    var deferChoice = !!opts.deferChoice;
     var segs = segmentForYear(birthYear);
     if (!segs) throw new Error('空白段: year=' + birthYear);
 
@@ -314,7 +401,8 @@
     }
     function noteItem(item) {
       if (!item) return;
-      if (item.recap) recapBits.push(item.recap);
+      /* 回顾只收短印记，避免世界层半截摘要 */
+      if (item.recap && String(item.recap).length <= 8) recapBits.push(item.recap);
       if (item.source) sources.push(item.source);
     }
 
@@ -326,183 +414,7 @@
     });
 
     var isInfantOnly = ageAtDeath <= (RULES.infantMaxAge || 3);
-
-    if (isInfantOnly) {
-      var infItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.max(0, ageAtDeath), 'infant', fill);
-      if (infItem) noteItem(infItem);
-      else {
-        lines.push({
-          kind: 'infant',
-          age: Math.max(0, ageAtDeath),
-          text: tmpl('infant', birthYear),
-          fallback: true
-        });
-      }
-      /* 短命世再抢一句记得住的瞬间（仍走 infant 闸门） */
-      if (ageAtDeath <= 2) {
-        var mem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, ageAtDeath, 'infant', fill);
-        if (mem) noteItem(mem);
-      }
-      lines.push({
-        kind: 'death',
-        age: ageAtDeath,
-        text: tmpl('infantDeath', deathYear)
-      });
-    } else {
-      /* 童年 */
-      if (ageAtDeath >= 6) {
-        var childItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(9, ageAtDeath - 1), 'child', fill);
-        if (!childItem) {
-          lines.push({
-            kind: 'childhood',
-            age: Math.min(7, ageAtDeath - 1),
-            text: tmpl('childhood', birthYear + 7),
-            fallback: true
-          });
-        } else noteItem(childItem);
-      }
-
-      /* 成年日常（可两拍）；短命世不硬套成年标签 */
-      var dailyAge = Math.min(Math.max(ageAtDeath >= 12 ? 12 : 6, Math.floor(ageAtDeath * 0.4)), ageAtDeath - 1);
-      var adultStage = ageAtDeath >= 12 ? 'adult' : null;
-      var d1 = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, dailyAge, adultStage, fill);
-      if (d1) noteItem(d1);
-      else {
-        lines.push({
-          kind: 'daily',
-          age: dailyAge,
-          text: tmpl('daily', birthYear + dailyAge),
-          fallback: true
-        });
-      }
-      if (ageAtDeath >= 25) {
-        var d2 = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.55), ageAtDeath - 1), 'adult', fill);
-        if (d2) noteItem(d2);
-      }
-
-      /* 家庭 / 节庆 / 疾患 / 老年：按寿命择要插入 */
-      if (ageAtDeath >= 20 && rng() < 0.55) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(28, ageAtDeath - 1), 'family', fill));
-      }
-      if (ageAtDeath >= 12 && rng() < 0.35) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.5), ageAtDeath - 1), 'festival', fill));
-      }
-      if (ageAtDeath >= 8 && rng() < 0.4) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.65), ageAtDeath - 1), 'illness', fill));
-      }
-      if (ageAtDeath >= 58) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(ageAtDeath - 1, Math.max(58, ageAtDeath - 3)), 'old', fill));
-      }
-
-      /* 暖意（可两拍） */
-      var warmAge = Math.min(Math.floor(ageAtDeath * 0.6), ageAtDeath - 1);
-      var warm = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warmAge }), used);
-      if (warm) {
-        lines.push({ kind: 'warm', age: warmAge, text: fill(warm.text, birthYear + warmAge), id: warm.id });
-        noteItem(warm);
-      } else if (ageAtDeath >= 10) {
-        lines.push({
-          kind: 'warm',
-          age: warmAge,
-          text: tmpl('warm', birthYear + warmAge),
-          fallback: true
-        });
-      }
-      if (ageAtDeath >= 30 && rng() < 0.45) {
-        var warm2 = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: Math.min(ageAtDeath - 1, warmAge + 5) }), used);
-        if (warm2) {
-          lines.push({ kind: 'warm', age: warmAge, text: fill(warm2.text, birthYear + warmAge), id: warm2.id });
-          noteItem(warm2);
-        }
-      }
-
-      /* 世界层 */
-      var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: warmAge }), used);
-      if (world) {
-        lines.push({
-          kind: 'world',
-          age: null,
-          text: fill(world.text, birthYear),
-          credibility: world.credibility,
-          source: world.source,
-          approx: world.approx,
-          id: world.id
-        });
-        noteItem(world);
-      }
-
-      /* 真人层【待先生定权重】 */
-      if (rng() < (RULES.personHitDefault || 0.215)) {
-        var person = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: warmAge }), used);
-        if (person) {
-          lines.push({
-            kind: 'people',
-            age: null,
-            text: fill(person.text, birthYear),
-            credibility: person.credibility,
-            source: person.source,
-            approx: person.approx,
-            id: person.id
-          });
-          noteItem(person);
-        }
-      }
-
-      /* 抉择 */
-      if (ageAtDeath >= 14) {
-        var chAge = Math.min(Math.floor(ageAtDeath * 0.7), ageAtDeath - 1);
-        var choice = pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: chAge }), used);
-        if (choice && choice.options && choice.options.length >= 2) {
-          var opt = pick(rng, choice.options);
-          var consequence = fill(opt.consequence, birthYear + chAge);
-          var optText = stripEndPunct(fill(opt.text, birthYear + chAge));
-          lines.push({
-            kind: 'choice',
-            age: chAge,
-            text: optText + '，' + stripEndPunct(consequence) + '。',
-            id: choice.id,
-            optionId: opt.id,
-            tags: opt.tags || []
-          });
-          noteItem(choice);
-          if (opt.tags) tags = tags.concat(opt.tags);
-          IMPRINTS.forEach(function (im) {
-            var wr = im.writeWhen || {};
-            if (wr.kinds && wr.kinds.indexOf('choice') >= 0) {
-              var need = wr.tags || [];
-              if (!need.length || need.some(function (t) { return (opt.tags || []).indexOf(t) >= 0; })) {
-                state.imprints[im.id] = true;
-              }
-            }
-          });
-        }
-      }
-
-      IMPRINTS.forEach(function (im) {
-        if (state.imprints[im.id] !== true) return;
-        if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
-          lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
-          if (im.recap) recapBits.push(im.recap);
-          state.imprints[im.id] = 'shown'; /* 跨世印记每局只亮一次，避免刷屏 */
-        }
-      });
-
-      lines.push({
-        kind: 'death',
-        age: ageAtDeath,
-        text: tmpl('death', deathYear)
-      });
-    }
-
-    /* 兜底：任何残留花括号视为错误，替换为中性词 */
-    lines.forEach(function (ln) {
-      if (ln.text && ln.text.indexOf('{') >= 0) {
-        ln.text = fill(ln.text, birthYear);
-        ln.text = ln.text.replace(/\{[^}]+\}/g, '物件');
-      }
-    });
-
-    return {
+    var life = {
       index: state.lives.length + 1,
       birthYear: birthYear,
       deathYear: deathYear,
@@ -520,8 +432,223 @@
       lines: lines,
       sources: sources,
       recapBits: recapBits,
-      infantOnly: isInfantOnly
+      tags: tags,
+      infantOnly: isInfantOnly,
+      complete: true
     };
+
+    if (isInfantOnly) {
+      /* 短命世：一句记得住的瞬间即可，不堆两句同质幼句 */
+      var infItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.max(0, ageAtDeath), 'infant', fill);
+      if (infItem) noteItem(infItem);
+      else {
+        lines.push({
+          kind: 'infant',
+          age: Math.max(0, ageAtDeath),
+          text: tmpl('infant', birthYear),
+          fallback: true
+        });
+      }
+      lines.push({
+        kind: 'death',
+        age: ageAtDeath,
+        text: tmpl('infantDeath', deathYear)
+      });
+    } else {
+      /* 童年：尽量两拍 */
+      if (ageAtDeath >= 6) {
+        var childItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(8, ageAtDeath - 1), 'child', fill);
+        if (!childItem) {
+          lines.push({
+            kind: 'childhood',
+            age: Math.min(7, ageAtDeath - 1),
+            text: tmpl('childhood', birthYear + 7),
+            fallback: true
+          });
+        } else noteItem(childItem);
+        if (ageAtDeath >= 10 && rng() < 0.7) {
+          noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(11, ageAtDeath - 1), 'child', fill));
+        }
+      }
+
+      /* 日常多拍：覆盖少年→壮年 */
+      var beats = RULES.grownDailyBeats || 4;
+      if (ageAtDeath < 18) beats = Math.min(beats, 2);
+      else if (ageAtDeath < 35) beats = Math.min(beats, 3);
+      var fracs = [0.28, 0.42, 0.58, 0.72, 0.85];
+      var bi;
+      for (bi = 0; bi < beats; bi++) {
+        var frac = fracs[bi] || (0.3 + bi * 0.15);
+        var dailyAge = Math.min(Math.max(ageAtDeath >= 12 ? 12 : 6, Math.floor(ageAtDeath * frac)), ageAtDeath - 1);
+        var stagePref = ageAtDeath >= 12 ? 'adult' : 'child';
+        var dItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, dailyAge, stagePref, fill);
+        if (dItem) noteItem(dItem);
+        else if (bi === 0) {
+          lines.push({
+            kind: 'daily',
+            age: dailyAge,
+            text: tmpl('daily', birthYear + dailyAge),
+            fallback: true
+          });
+        }
+      }
+
+      /* 家庭 / 节庆 / 疾患 / 老年：抬高出现率，长命世几乎必见 */
+      if (ageAtDeath >= 20 && rng() < (ageAtDeath >= 40 ? 0.85 : 0.65)) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(28, ageAtDeath - 1), 'family', fill));
+      }
+      if (ageAtDeath >= 12 && rng() < (ageAtDeath >= 30 ? 0.7 : 0.45)) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.5), ageAtDeath - 1), 'festival', fill));
+      }
+      if (ageAtDeath >= 8 && rng() < 0.62) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.65), ageAtDeath - 1), 'illness', fill));
+      }
+      if (ageAtDeath >= 55) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(ageAtDeath - 1, Math.max(58, ageAtDeath - 3)), 'old', fill));
+      }
+      if (ageAtDeath >= 70 && rng() < 0.55) {
+        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(ageAtDeath - 1, ageAtDeath - 2), 'old', fill));
+      }
+
+      /* 暖意：至少一拍，长命两拍 */
+      var warmAge = Math.min(Math.floor(ageAtDeath * 0.55), ageAtDeath - 1);
+      var warm = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warmAge }), used);
+      if (warm) {
+        lines.push({ kind: 'warm', age: warmAge, text: fill(warm.text, birthYear + warmAge), id: warm.id });
+        noteItem(warm);
+      } else if (ageAtDeath >= 8) {
+        lines.push({
+          kind: 'warm',
+          age: warmAge,
+          text: tmpl('warm', birthYear + warmAge),
+          fallback: true
+        });
+      }
+      if (ageAtDeath >= 25) {
+        var warm2 = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: Math.min(ageAtDeath - 1, warmAge + 8) }), used);
+        if (warm2) {
+          lines.push({ kind: 'warm', age: Math.min(ageAtDeath - 1, warmAge + 8), text: fill(warm2.text, birthYear + warmAge), id: warm2.id });
+          noteItem(warm2);
+        }
+      }
+
+      /* 世界层：长命世必有；短成也高概率 */
+      if (ageAtDeath >= 10 || rng() < 0.85) {
+        var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: warmAge }), used);
+        if (world) {
+          lines.push({
+            kind: 'world',
+            age: null,
+            text: fill(world.text, birthYear),
+            credibility: world.credibility,
+            source: world.source,
+            approx: world.approx,
+            id: world.id
+          });
+          noteItem(world);
+        }
+      }
+
+      /* 真人层 */
+      var personP = RULES.personHitDefault || 0.215;
+      if (ageAtDeath >= 40) personP = Math.min(0.4, personP + 0.08);
+      if (rng() < personP) {
+        var person = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: warmAge }), used);
+        if (person) {
+          lines.push({
+            kind: 'people',
+            age: null,
+            text: fill(person.text, birthYear),
+            credibility: person.credibility,
+            source: person.source,
+            approx: person.approx,
+            id: person.id
+          });
+          noteItem(person);
+        }
+      }
+
+      finishLifeTail(life, state, rng, region, birthYear, ageAtDeath, deathYear, fill, deferChoice, used, ctxBase);
+    }
+
+    /* 兜底：任何残留花括号视为错误，替换为中性词 */
+    life.lines.forEach(function (ln) {
+      if (ln.text && ln.text.indexOf('{') >= 0) {
+        ln.text = fill(ln.text, birthYear);
+        ln.text = ln.text.replace(/\{[^}]+\}/g, '物件');
+      }
+    });
+
+    /* 按年龄排：生在前、终在后，中间同龄按插入序 */
+    life.lines.sort(function (a, b) {
+      var rank = function (ln) {
+        if (ln.kind === 'birth') return -1;
+        if (ln.kind === 'death') return 1000;
+        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'imprint') return 900;
+        return ln.age == null ? 500 : ln.age;
+      };
+      var d = rank(a) - rank(b);
+      return d;
+    });
+
+    return life;
+  }
+
+  function resolveChoice(state, optionId) {
+    var life = null;
+    var i;
+    for (i = state.lives.length - 1; i >= 0; i--) {
+      if (state.lives[i].openChoice && !state.lives[i].complete) {
+        life = state.lives[i];
+        break;
+      }
+    }
+    if (!life || !life.openChoice) return null;
+    var oc = life.openChoice;
+    var opt = null;
+    oc.options.forEach(function (o) {
+      if (o.id === optionId) opt = o;
+    });
+    if (!opt) opt = oc.options[0];
+    var region = regionsForYear(life.birthYear).filter(function (r) { return r.id === life.regionId; })[0]
+      || { id: life.regionId, label: life.regionLabel, livelihoods: life.livelihoods || [], weather: null };
+    var fill = function (text, year) {
+      return fillSlots(state.rng, text, region, year, life.livelihood);
+    };
+    appendChoiceOutcome(life, state, state.rng, oc._raw || { id: oc.id, recap: null }, {
+      id: opt.id,
+      text: opt.text,
+      consequence: opt.consequence,
+      tags: opt.tags || []
+    }, oc.age, region, life.birthYear, life.livelihood, fill);
+
+    IMPRINTS.forEach(function (im) {
+      if (state.imprints[im.id] !== true) return;
+      if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
+        life.lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
+        if (im.recap) life.recapBits.push(im.recap);
+        state.imprints[im.id] = 'shown';
+      }
+    });
+
+    life.lines.push({
+      kind: 'death',
+      age: life.ageAtDeath,
+      text: fill(pick(state.rng, TEMPLATES.death || ['你合上眼。']), life.deathYear)
+    });
+    life.lines.sort(function (a, b) {
+      var rank = function (ln) {
+        if (ln.kind === 'birth') return -1;
+        if (ln.kind === 'death') return 1000;
+        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'imprint') return 900;
+        return ln.age == null ? 500 : ln.age;
+      };
+      return rank(a) - rank(b);
+    });
+    life.openChoice = null;
+    life.complete = true;
+    delete life._raw;
+    return life;
   }
 
   function createState(opts) {
@@ -543,8 +670,13 @@
     };
   }
 
-  function nextLife(state) {
+  function nextLife(state, opts) {
+    opts = opts || {};
     if (state.ended) return null;
+    if (state.lives.length) {
+      var pending = state.lives[state.lives.length - 1];
+      if (pending && pending.complete === false) return pending;
+    }
     if (state.yearCursor >= META.axisEnd) {
       state.ended = true;
       state.endReason = 'modern';
@@ -563,10 +695,10 @@
       state.yearCursor = nextYear;
     }
 
-    var life = buildLife(state.rng, state, state.yearCursor);
+    var life = buildLife(state.rng, state, state.yearCursor, { deferChoice: !!opts.deferChoice });
     state.lives.push(life);
     state.yearCursor = life.deathYear;
-    if (life.deathYear >= META.axisEnd) {
+    if (life.complete && life.deathYear >= META.axisEnd) {
       state.ended = true;
       state.endReason = 'modern';
     }
@@ -574,6 +706,13 @@
   }
 
   function endNow(state) {
+    /* 未完成抉择的一世：随机收束后果再结束 */
+    if (state.lives.length) {
+      var last = state.lives[state.lives.length - 1];
+      if (last && last.complete === false && last.openChoice) {
+        resolveChoice(state, last.openChoice.options[0].id);
+      }
+    }
     state.ended = true;
     state.endReason = 'manual';
     return recap(state);
@@ -583,7 +722,7 @@
     maxSteps = maxSteps || 500;
     var n = 0;
     while (!state.ended && n < maxSteps) {
-      var life = nextLife(state);
+      var life = nextLife(state, { deferChoice: false });
       if (!life && !state.ended) {
         state.ended = true;
         state.endReason = 'stuck';
@@ -654,6 +793,7 @@
     regionsForYear: regionsForYear,
     createState: createState,
     nextLife: nextLife,
+    resolveChoice: resolveChoice,
     endNow: endNow,
     runToModern: runToModern,
     recap: recap,
