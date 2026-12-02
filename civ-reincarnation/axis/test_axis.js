@@ -314,6 +314,23 @@ info('手点路径早收束 ' + earlyEnd + '/40');
 if (earlyEnd) fail('手点路径仍早收束 ' + earlyEnd);
 else ok('手点路径能走到轴尾');
 
+/* 回顾出处：fact 或 approx 依据应常亮出 */
+var thinCite = 0;
+for (var seedCite = 1; seedCite <= 30; seedCite++) {
+  var stCite = Eng.createState({ seed: seedCite });
+  Eng.runToModern(stCite, 500);
+  var bag = [];
+  stCite.lives.forEach(function (life) {
+    (life.sources || []).forEach(function (s) {
+      if (bag.indexOf(s) < 0) bag.push(s);
+    });
+  });
+  if (bag.length < 3) thinCite++;
+}
+info('回顾出处过稀局 ' + thinCite + '/30');
+if (thinCite > 6) fail('回顾出处过稀局过多 ' + thinCite);
+else ok('回顾出处密度可接受');
+
 /* global filler 应几乎不着火：优先分区条目 */
 var gWorld = 0, tWorld = 0, gPeople = 0, tPeople = 0;
 for (var seedG = 1; seedG <= 40; seedG++) {

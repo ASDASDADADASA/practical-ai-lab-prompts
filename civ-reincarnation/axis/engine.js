@@ -204,8 +204,8 @@
 
   /* 正文地名锚点：同大区也不互串（日本≠黄河，安第斯≠中部美洲） */
   var PLACE_MARKERS = [
-    { re: /黄河|周室|甲骨|汴河|临安|景德镇|乾隆|清高宗|孔子|秦始皇|汉武帝|司马迁|东汉|三国|晋室|武德|贞观|安史|藩镇|运河纤夫|驿路|科举|长安|扫盲班|下岗潮|传呼机|网吧|核酸|外卖骑手/, regions: { yellow_river: 1, yangtze: 1, sw_china_hills: 1 } },
-    { re: /日本列岛|绳文|鎌倉|江户|奈良/, regions: { japan_arch: 1 } },
+    { re: /黄河|周室|甲骨|汴河|临安|景德镇|乾隆|清高宗|清朝入关|清史稿|鸦片战争|太平天国|辛亥革命|中华人民共和国|改革开放|十一届三中全会|筹办夷务|临时政府公报|孔子|秦始皇|汉武帝|司马迁|东汉|三国|晋室|武德|贞观|安史|藩镇|运河纤夫|驿路|科举|长安|扫盲班|下岗潮|传呼机|网吧|核酸|外卖骑手/, regions: { yellow_river: 1, yangtze: 1, sw_china_hills: 1 } },
+    { re: /日本列岛|绳文|鎌倉|江户|奈良|明治维新/, regions: { japan_arch: 1 } },
     { re: /朝鲜半岛|高丽|新罗/, regions: { korea_pen: 1 } },
     { re: /安第斯/, regions: { andes: 1 } },
     { re: /中部美洲|玛雅|玉米仓/, regions: { mesoamerica: 1 } },
@@ -238,11 +238,11 @@
   var PRIMITIVE_MARK = /骨针|燧石|兽腱|赤铁矿|岩棚|迁营前把火种|细骨针|磨石刃|石刃/;
   var LATE_MARK = /工牌|车间|铁路|眼镜|电话|报纸|电报|收音机|煤油灯|核酸|外卖|网吧|传呼/;
   var WORLD_ERA_GATES = [
-    { minEra: 24, re: /美军机场|风电站|短视频|手机转账|手机支付|太阳能板|雷达站|卫星电话|卫星气象|集装箱|核试|淡化装置|淡化管|共享单车|电商店铺|摩托车洪流|移动信号塔|核酸|外卖骑手|网吧计时|传呼台|下岗潮|骑手把热汤/ },
-    { minEra: 23, maxEra: 24, re: /去殖民化|防空警报|复员军人|太平洋战场|捕捞配额|独立运动的传单/ },
-    { minEra: 21, maxEra: 24, re: /油田井架|橡胶园|电报线|纺纱厂|铁路测量|铁路穿过|铁路站台|奎宁|种植园逃亡|华工把家信|苏伊士|难民营|磺胺|战壕里的通信兵|传教站药柜/ },
+    { minEra: 24, re: /美军机场|风电|短视频|手机转账|手机支付|太阳能板|雷达站|卫星电话|卫星气象|集装箱|核试|淡化装置|淡化管|共享单车|电商店铺|摩托车洪流|移动信号塔|核酸|外卖骑手|网吧计时|传呼台|下岗潮|骑手把热汤/ },
+    { minEra: 23, maxEra: 24, re: /去殖民化|防空警报|复员军人|太平洋战场|捕捞配额|独立运动的传单|战壕/ },
+    { minEra: 21, maxEra: 24, re: /油田井架|橡胶园|电报|纺纱厂|铁路测量|铁路穿过|铁路站台|奎宁|种植园逃亡|华工把家信|苏伊士|难民营|磺胺|传教站药柜/ },
     { minEra: 19, maxEra: 23, re: /口岸翻译|识字班|殖民边地水车|测绘船靠岸|海岸堡垒外市集火药|传教士的赞美诗/ },
-    { minEra: 18, re: /火塘边的人都停住/ }
+    { minEra: 1, maxEra: 17, re: /火塘/ }
   ];
   function eraTextOk(item, ctx) {
     if (!item || !item.text) return true;
@@ -250,7 +250,7 @@
     var era = parseInt(String(sid).replace(/^s/, ''), 10);
     if (!era) return true;
     if (era >= 18 && PRIMITIVE_MARK.test(item.text)) return false;
-    if (era >= 22 && /撬下薄石片|薄石片/.test(item.text)) return false;
+    if (era >= 22 && /撬下薄石片|薄石片|石片削尖/.test(item.text)) return false;
     if (era <= 10 && LATE_MARK.test(item.text)) return false;
     for (var i = 0; i < WORLD_ERA_GATES.length; i++) {
       var g = WORLD_ERA_GATES[i];
@@ -353,6 +353,13 @@
     }
     if (!pool.length) return null;
     pool = localFirst(pool);
+    /* 世界／真人：有出处的 fact 加权，让回顾常能亮出可见引用 */
+    if (kind === 'world' || kind === 'people') {
+      var facts = pool.filter(function (item) {
+        return item.credibility === 'fact' && item.source;
+      });
+      if (facts.length && rng() < 0.7) pool = facts;
+    }
     if (preferStage) {
       var staged = pool.filter(function (item) { return item.stage === preferStage; });
       if (staged.length) {
@@ -546,7 +553,18 @@
           recapBits.push(bit);
         }
       }
-      if (item.source) sources.push(item.source);
+      if (item.source) {
+        if (sources.indexOf(item.source) < 0) sources.push(item.source);
+      } else if (item.approx && (item.approx.basis || item.approx.range)) {
+        var basis = String(item.approx.basis || '');
+        /* 回顾不堆分区灌库的空壳依据；行内 approx 脚注仍保留 */
+        if (!/分区社会史常识|分区无名劳动者/.test(basis)) {
+          var range = String(item.approx.range || '');
+          if (range && range.indexOf('约') !== 0) range = '约' + range;
+          var cite = (range ? range + ' · ' : '') + basis;
+          if (cite && sources.indexOf(cite) < 0) sources.push(cite);
+        }
+      }
     }
 
     /* 出生 */

@@ -587,13 +587,25 @@ function buildSegment(seg, idx, pools, usedGlobal) {
 
   /* 分区厚库注入：每区至少若干条，压掉 global filler；late 再按段滤超前器物 */
   var eraBand = era < 9 ? 'early' : era < 18 ? 'mid' : 'late';
-  var LATE_GATE_RE = /美军机场|风电站|短视频|手机|太阳能|雷达|卫星|集装箱|核试|淡化|共享单车|电商|摩托车|移动信号|去殖民化|防空|复员|捕捞配额|油田井架|橡胶园|电报线|奎宁|纺纱厂|铁路|苏伊士|难民营|磺胺|战壕|独立运动|口岸翻译|识字班|殖民边地|测绘船|海岸堡垒外市集火药|传呼|网吧|下岗|骑手|核酸|外卖/;
+  var LATE_GATE_RE = /美军机场|风电|短视频|手机|太阳能|雷达|卫星|集装箱|核试|淡化|共享单车|电商|摩托车|移动信号|去殖民化|防空|复员|捕捞配额|油田井架|橡胶园|电报|奎宁|纺纱厂|铁路|苏伊士|难民营|磺胺|战壕|独立运动|口岸翻译|识字班|殖民边地|测绘船|海岸堡垒外市集火药|传呼|网吧|下岗|骑手|核酸|外卖/;
   function zoneLinesForEra(arr) {
     var lines = arr || [];
     if (eraBand !== 'late') return lines;
-    if (era >= 23) return lines; /* s24+ 全开 */
-    if (era >= 21) return lines.filter(function (t) { return !/美军机场|风电站|短视频|手机|太阳能|雷达|卫星电话|卫星气象|集装箱|核试|淡化|共享单车|电商|摩托车|移动信号|去殖民化|防空|复员|捕捞配额|传呼|网吧|下岗|骑手|核酸|外卖/.test(t); });
-    if (era >= 19) return lines.filter(function (t) { return !LATE_GATE_RE.test(t); });
+    if (era >= 25) {
+      /* s26：剥掉十九–二十世纪中叶器物 */
+      return lines.filter(function (t) {
+        return !/电报|纺纱厂|战壕|铁路测量|奎宁|传教站药柜|油田井架|苏伊士航线的煤灰/.test(t);
+      });
+    }
+    if (era >= 23) {
+      /* s24–s25：保留战后，去掉电报／纺纱／战壕主叙事 */
+      return lines.filter(function (t) {
+        return !/电报|纺纱厂|战壕|铁路测量队员|奎宁|传教站药柜/.test(t);
+      });
+    }
+    if (era >= 21) return lines.filter(function (t) {
+      return !/美军机场|风电|短视频|手机|太阳能|雷达|卫星电话|卫星气象|集装箱|核试|淡化|共享单车|电商|摩托车|移动信号|去殖民化|防空|复员|捕捞配额|传呼|网吧|下岗|骑手|核酸|外卖/.test(t);
+    });
     return lines.filter(function (t) { return !LATE_GATE_RE.test(t); });
   }
   var zw = (zoneBanks.world && zoneBanks.world[eraBand]) || {};

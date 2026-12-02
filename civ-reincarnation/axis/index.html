@@ -470,8 +470,10 @@
         r.lives.forEach(function (l) {
           (l.sources || []).forEach(function (s) { if (srcs.indexOf(s) < 0) srcs.push(s); });
         });
-        $('recap-sources').innerHTML = srcs.length
-          ? ('<strong>这张图相关出处</strong><br>' + srcs.map(escapeHtml).join('<br>'))
+        var shown = srcs.slice(0, 14);
+        $('recap-sources').innerHTML = shown.length
+          ? ('<strong>本局亮出的出处／依据</strong><br>' + shown.map(escapeHtml).join('<br>') +
+            (srcs.length > shown.length ? '<br>…另有 ' + (srcs.length - shown.length) + ' 条未尽列' : ''))
           : '本局正文里亮出的出处不多；虚线表示年月皆为生成值。';
         compactOlder();
         saveHistory();
