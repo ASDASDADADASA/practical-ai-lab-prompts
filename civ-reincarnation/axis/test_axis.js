@@ -13,7 +13,9 @@ var BANNED_WORDS = [
 ];
 
 var FARM_LEAK = ['田埂', '麦收', '织布', '守铺', '油灯', '工牌', '车间', '上工', '教室', '饭盒'];
+var EAST_ASIA_MASH = ['竹筹', '火漆', '算盘', '福字', '春联', '重阳', '端午', '科举', '诏书', '驰道', '衙门', '年夜饭', '腊八', '粽子', '月饼', '龙灯'];
 var NON_FARM = { forage: 1, fish: 1, herd: 1, island: 1 };
+var NON_EAST = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1 };
 
 var report = [];
 var errors = 0;
@@ -30,7 +32,7 @@ TL.SEGMENTS.forEach(function (s) {
   });
   if ((c.daily || []).length < 200) fail(s.id + '.daily <200');
   if ((c.warm || []).length < 60) fail(s.id + '.warm <60');
-  if ((c.choices || []).length < 30) fail(s.id + '.choices <30');
+  if ((c.choices || []).length < 50) fail(s.id + '.choices <50');
   if ((c.world || []).length < 12) fail(s.id + '.world <12');
   if ((c.people || []).length < 12) fail(s.id + '.people <12');
 });
@@ -93,11 +95,28 @@ for (var seed = 1; seed <= N; seed++) {
     var livCheck = life.livelihood ? [life.livelihood] : (life.livelihoods || []);
     var isNonFarm = livCheck.length && livCheck.every(function (liv) { return NON_FARM[liv]; });
     if (isNonFarm) {
-      FARM_LEAK.forEach(function (w) {
-        if (blob.indexOf(w) >= 0) {
-          leakHits++;
-          fail('串味「' + w + '」@' + life.regionLabel + ' seed=' + seed);
-        }
+      life.lines.forEach(function (ln) {
+        /* 世界／真人旁白允许时代器物；串味盯日常舞台句 */
+        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'birth' || ln.kind === 'death') return;
+        FARM_LEAK.forEach(function (w) {
+          if (ln.text && ln.text.indexOf(w) >= 0) {
+            leakHits++;
+            fail('串味「' + w + '」@' + life.regionLabel + ' seed=' + seed + ' kind=' + ln.kind);
+          }
+        });
+      });
+    }
+    var zones = life.zones || [];
+    var isNonEast = zones.length && zones.every(function (z) { return NON_EAST[z]; });
+    if (isNonEast) {
+      life.lines.forEach(function (ln) {
+        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'birth' || ln.kind === 'death') return;
+        EAST_ASIA_MASH.forEach(function (w) {
+          if (ln.text && ln.text.indexOf(w) >= 0) {
+            leakHits++;
+            fail('时代/区域串味「' + w + '」@' + life.regionLabel + ' seed=' + seed + ' kind=' + ln.kind);
+          }
+        });
       });
     }
   });
@@ -179,6 +198,285 @@ for (var seedLeak = 1; seedLeak <= 40; seedLeak++) {
 info('非娃娃世 infant 泄漏 ' + infantLeak + ' / grownLives ' + grownLives);
 if (infantLeak) fail('非娃娃世串入幼年瞬间句 ' + infantLeak);
 else ok('非娃娃世无 infant 串味');
+
+/* 早年娃娃世不得压倒长命世（长命世应能扛场） */
+var earlyInf = 0;
+var earlyGrown = 0;
+var localWorldOk = 0;
+var localWorldBad = 0;
+for (var seedBal = 1; seedBal <= 60; seedBal++) {
+  var stBal = Eng.createState({ seed: seedBal });
+  Eng.runToModern(stBal, 500);
+  stBal.lives.forEach(function (life) {
+    if (life.birthYear < 0) {
+      if (life.infantOnly) earlyInf++;
+      else earlyGrown++;
+    }
+    if (!life.infantOnly && life.zones && life.zones.length) {
+      life.lines.forEach(function (ln) {
+        if (ln.kind !== 'world' || !ln.text) return;
+        /* 粗检：美洲落点不应常读到黄河/孔子类东亚洲旁白 */
+        if (life.zones.indexOf('americas') >= 0 || life.zones.indexOf('arctic') >= 0 || life.zones.indexOf('oceania') >= 0) {
+          if (/黄河|孔子|长安|汴河|科举/.test(ln.text)) localWorldBad++;
+          else localWorldOk++;
+        }
+      });
+    }
+  });
+}
+var earlyGrownShare = earlyInf + earlyGrown ? earlyGrown / (earlyInf + earlyGrown) : 0;
+info('早年长命世占比 ' + (100 * earlyGrownShare).toFixed(1) + '% (' + earlyGrown + '/' + (earlyInf + earlyGrown) + ')');
+if (earlyGrownShare < 0.45) fail('早年长命世过少，娃娃世仍压场 ' + (100 * earlyGrownShare).toFixed(1) + '%');
+else ok('早年长命世能扛场');
+info('区域世界旁白抽样 ok/bad ' + localWorldOk + '/' + localWorldBad);
+if (localWorldBad > localWorldOk * 0.25) fail('世界层区域串味过多 bad=' + localWorldBad);
+else ok('世界层区域本地化可接受');
+
+/* 同大区内地名锚点：日本/朝鲜不得读黄河；安第斯不得读中部美洲玉米仓 */
+var placeLeak = 0;
+var placeChecked = 0;
+for (var seedP = 1; seedP <= 50; seedP++) {
+  var stP = Eng.createState({ seed: seedP });
+  Eng.runToModern(stP, 500);
+  stP.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    life.lines.forEach(function (ln) {
+      if (ln.kind !== 'world' && ln.kind !== 'people') return;
+      if (!ln.text) return;
+      placeChecked++;
+      if ((life.regionId === 'japan_arch' || life.regionId === 'korea_pen') &&
+          /黄河|汴河|乾隆|清高宗|孔子|秦始皇/.test(ln.text)) placeLeak++;
+      if (life.regionId === 'andes' && /中部美洲|玛雅|玉米仓/.test(ln.text)) placeLeak++;
+      if (life.regionId === 'mesoamerica' && /安第斯|亚马孙/.test(ln.text)) placeLeak++;
+      if (life.regionId === 'amazon_basin' && /安第斯|中部美洲|玛雅/.test(ln.text)) placeLeak++;
+    });
+  });
+}
+info('同大区地名串味 ' + placeLeak + '/' + placeChecked);
+if (placeLeak) fail('同大区地名串味仍在 ' + placeLeak);
+else ok('同大区地名锚点干净');
+
+/* 晚期段日常不得骨针燧石 */
+var boneLate = 0;
+for (var seedB = 1; seedB <= 30; seedB++) {
+  var stB = Eng.createState({ seed: seedB });
+  Eng.runToModern(stB, 500);
+  stB.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var era = parseInt(String(life.segmentId || '').replace(/^s/, ''), 10) || 1;
+    if (era < 18) return;
+    life.lines.forEach(function (ln) {
+      if (!ln.text || ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'birth' || ln.kind === 'death') return;
+      if (/骨针|燧石|兽腱|赤铁矿/.test(ln.text)) boneLate++;
+    });
+  });
+}
+info('晚期骨针串味 ' + boneLate);
+if (boneLate) fail('晚期日常仍见骨针/燧石 ' + boneLate);
+else ok('晚期无骨针燧石串味');
+
+/* 世界层超前科技：十七十八世纪不得美军机场／风电／去殖民化 */
+var worldEraBad = 0;
+var WORLD_EARLY_BAN = /美军机场|风电站|去殖民化|短视频|手机转账|油田井架/;
+for (var seedW = 1; seedW <= 40; seedW++) {
+  var stW = Eng.createState({ seed: seedW });
+  Eng.runToModern(stW, 500);
+  stW.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var era = parseInt(String(life.segmentId || '').replace(/^s/, ''), 10) || 1;
+    if (era >= 21) return;
+    life.lines.forEach(function (ln) {
+      if ((ln.kind === 'world' || ln.kind === 'people') && WORLD_EARLY_BAN.test(ln.text || '')) worldEraBad++;
+    });
+  });
+}
+info('世界层超前串味 ' + worldEraBad);
+if (worldEraBad) fail('世界层时代超前 ' + worldEraBad);
+else ok('世界层时代闸可接受');
+
+/* 手点抉择路径：轴尾不得在距现代仍远时收束 */
+var earlyEnd = 0;
+for (var seedE = 1; seedE <= 40; seedE++) {
+  var stE = Eng.createState({ seed: seedE });
+  var g = 0;
+  while (!stE.ended && g < 500) {
+    var lifeE = Eng.nextLife(stE, { deferChoice: true });
+    if (!lifeE) break;
+    if (lifeE.openChoice) {
+      Eng.resolveChoice(stE, lifeE.openChoice.options[g % lifeE.openChoice.options.length].id);
+    }
+    g++;
+  }
+  var lastE = stE.lives[stE.lives.length - 1];
+  if (!lastE || lastE.deathYear < TL.META.axisEnd - 5) earlyEnd++;
+}
+info('手点路径早收束 ' + earlyEnd + '/40');
+if (earlyEnd) fail('手点路径仍早收束 ' + earlyEnd);
+else ok('手点路径能走到轴尾');
+
+/* 回顾出处：fact 或 approx 依据应常亮出 */
+var thinCite = 0;
+for (var seedCite = 1; seedCite <= 30; seedCite++) {
+  var stCite = Eng.createState({ seed: seedCite });
+  Eng.runToModern(stCite, 500);
+  var bag = [];
+  stCite.lives.forEach(function (life) {
+    (life.sources || []).forEach(function (s) {
+      if (bag.indexOf(s) < 0) bag.push(s);
+    });
+  });
+  if (bag.length < 3) thinCite++;
+}
+info('回顾出处过稀局 ' + thinCite + '/30');
+if (thinCite > 6) fail('回顾出处过稀局过多 ' + thinCite);
+else ok('回顾出处密度可接受');
+
+/* 内陆渔猎不得填沿海地点词；北美林地不得拉丁美洲旁白；印记不得半截 */
+var inlandCoast = 0;
+var naLatAm = 0;
+var truncBit = 0;
+var COAST_WORD = /潮间带|礁边|码头|浅滩|潟湖|环礁/;
+for (var seedF = 1; seedF <= 40; seedF++) {
+  var stF = Eng.createState({ seed: seedF });
+  Eng.runToModern(stF, 500);
+  stF.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var inland = /east_africa_rift|sahel|andes|australia_arid|europe_central|central_asia_steppe|new_guinea|na_woodland|west_africa_forest|southern_africa/.test(life.regionId);
+    life.lines.forEach(function (ln) {
+      if (!ln.text) return;
+      if (inland && COAST_WORD.test(ln.text) && (ln.kind === 'birth' || ln.kind === 'childhood' || ln.kind === 'child' || ln.kind === 'adult' || ln.kind === 'daily')) {
+        inlandCoast++;
+      }
+      if (life.regionId === 'na_woodland' && (ln.kind === 'world' || ln.kind === 'people') && /拉丁美洲/.test(ln.text)) {
+        naLatAm++;
+      }
+    });
+    (life.recapBits || []).forEach(function (b) {
+      if (/[，、。；;]/.test(b) || /(把最后一口|被选去远|被咬开)$/.test(b) ||
+          (/[的地得把在去了与和比里]$/.test(b) && b.length >= 5) || b.length > 10) {
+        truncBit++;
+      }
+    });
+  });
+}
+info('内陆沿海词 ' + inlandCoast + '；北美←拉美 ' + naLatAm + '；半截印记 ' + truncBit);
+if (inlandCoast) fail('内陆仍见沿海地点词 ' + inlandCoast);
+else ok('内陆无沿海地点词串味');
+if (naLatAm) fail('北美林地仍见拉丁美洲旁白 ' + naLatAm);
+else ok('北美林地无拉丁美洲串味');
+if (truncBit) fail('半截印记仍在 ' + truncBit);
+else ok('印记无半截');
+
+/* global filler 应几乎不着火：优先分区条目 */
+var gWorld = 0, tWorld = 0, gPeople = 0, tPeople = 0;
+for (var seedG = 1; seedG <= 40; seedG++) {
+  var stG = Eng.createState({ seed: seedG });
+  Eng.runToModern(stG, 500);
+  stG.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    life.lines.forEach(function (ln) {
+      if (ln.kind !== 'world' && ln.kind !== 'people') return;
+      var bag = TL.CONTENT[life.segmentId];
+      if (!bag) return;
+      var pool = bag[ln.kind] || [];
+      var item = null;
+      for (var ii = 0; ii < pool.length; ii++) {
+        if (pool[ii].id === ln.id) { item = pool[ii]; break; }
+      }
+      var zs = (item && item.when && item.when.zones) || [];
+      var isGlobal = !zs.length || zs.indexOf('global') >= 0;
+      if (ln.kind === 'world') {
+        if (isGlobal) gWorld++; else tWorld++;
+      } else {
+        if (isGlobal) gPeople++; else tPeople++;
+      }
+    });
+  });
+}
+var gWorldRate = gWorld + tWorld ? gWorld / (gWorld + tWorld) : 0;
+var gPeopleRate = gPeople + tPeople ? gPeople / (gPeople + tPeople) : 0;
+info('world global filler ' + (100 * gWorldRate).toFixed(1) + '% (' + gWorld + '/' + (gWorld + tWorld) + ')');
+info('people global filler ' + (100 * gPeopleRate).toFixed(1) + '% (' + gPeople + '/' + (gPeople + tPeople) + ')');
+if (gWorldRate > 0.08) fail('world global filler 过高 ' + (100 * gWorldRate).toFixed(1) + '%');
+else ok('world global filler 可接受');
+if (gPeopleRate > 0.12) fail('people global filler 过高 ' + (100 * gPeopleRate).toFixed(1) + '%');
+else ok('people global filler 可接受');
+
+/* 童年／早期时代语气：定居不该迁营埋火种；非东亚童年不该竹马 */
+var WILD_ON_SETTLED = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|燧石|兽腱|赤铁矿|弓弦|猎队|兽皮披|迁营前/;
+var EAST_CHILD_TOY = /竹马|私塾|春联|福字|科举/;
+var NON_EAST_Z = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1, europe: 1 };
+var SETTLED_LIV = { farm: 1, garden: 1 };
+var toneBad = 0;
+for (var seedT = 1; seedT <= 40; seedT++) {
+  var stT = Eng.createState({ seed: seedT });
+  Eng.runToModern(stT, 500);
+  stT.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var zones = life.zones || [];
+    var nonEast = zones.length && zones.every(function (z) { return NON_EAST_Z[z]; });
+    life.lines.forEach(function (ln) {
+      if (!ln.text) return;
+      if (SETTLED_LIV[life.livelihood] && (ln.kind === 'adult' || ln.stage === 'adult') && WILD_ON_SETTLED.test(ln.text)) {
+        toneBad++;
+        fail('定居早期野味串味 @' + life.regionLabel + ' seed=' + seedT + ' 「' + ln.text.slice(0, 24) + '」');
+      }
+      if (nonEast && (ln.kind === 'child' || ln.kind === 'childhood' || ln.stage === 'child') && EAST_CHILD_TOY.test(ln.text)) {
+        toneBad++;
+        fail('非东亚童年串味 @' + life.regionLabel + ' seed=' + seedT + ' 「' + ln.text.slice(0, 24) + '」');
+      }
+    });
+  });
+}
+info('童年／早期语气坏点 ' + toneBad);
+if (toneBad) fail('童年／早期语气仍薄');
+else ok('童年／早期语气无明显串味');
+
+/* 抉择小说度：提示够长、三项后果互异、长命世常有 ≥1 记 */
+var choiceShort = 0;
+var choiceThinConsec = 0;
+var choiceGrown = 0;
+var choiceHits = 0;
+var choiceLongLifeDual = 0;
+var choiceLongLife = 0;
+for (var seedC = 1; seedC <= 30; seedC++) {
+  var stC = Eng.createState({ seed: seedC });
+  Eng.runToModern(stC, 500);
+  stC.lives.forEach(function (life) {
+    if (life.infantOnly || life.ageAtDeath < (TL.RULES.choiceMinAge || 14)) return;
+    choiceGrown++;
+    var chLines = life.lines.filter(function (ln) { return ln.kind === 'choice'; });
+    if (chLines.length) choiceHits++;
+    if (life.ageAtDeath >= 40) {
+      choiceLongLife++;
+      if (chLines.length >= 2) choiceLongLifeDual++;
+    }
+  });
+}
+TL.SEGMENTS.forEach(function (seg) {
+  (TL.CONTENT[seg.id].choices || []).forEach(function (ch) {
+    if (!ch.text || ch.text.length < 16) choiceShort++;
+    if (!ch.options || ch.options.length < 3) choiceThinConsec++;
+    else {
+      var uniq = {};
+      ch.options.forEach(function (o) { uniq[o.consequence || ''] = 1; });
+      if (Object.keys(uniq).length < 3) choiceThinConsec++;
+    }
+  });
+});
+var choiceRate = choiceGrown ? choiceHits / choiceGrown : 0;
+var dualRate = choiceLongLife ? choiceLongLifeDual / choiceLongLife : 0;
+info('抉择命中率 ' + (100 * choiceRate).toFixed(1) + '%；长命双抉择 ' + (100 * dualRate).toFixed(1) + '%');
+info('短提示抉择 ' + choiceShort + '；后果不互异 ' + choiceThinConsec);
+if (choiceRate < 0.7) fail('抉择过稀');
+else ok('抉择场次密度可接受');
+if (dualRate < 0.45) fail('长命世双抉择过少');
+else ok('长命世常有第二抉择');
+/* 允许旧库短提示垫底，但小说度库应把短提示占比压下去 */
+var totalCh = 0;
+TL.SEGMENTS.forEach(function (seg) { totalCh += (TL.CONTENT[seg.id].choices || []).length; });
+if (choiceShort > totalCh * 0.55) fail('短提示抉择占比过高');
+else ok('抉择提示长度结构可接受');
 
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);
