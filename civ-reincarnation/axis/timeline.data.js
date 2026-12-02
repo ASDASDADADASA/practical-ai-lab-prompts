@@ -32,8 +32,8 @@
       /* 权重：早年压紧邻抬跨世；近世反过来。engine 按 progress 插值。 */
       gapWeightsEarly: { near: 1, gen: 3, era: 6 },
       gapWeightsLate: { near: 5, gen: 3, era: 1 },
-      personHitDefault: 0.215, /* 【待先生定】默认 */
-      infantMaxAge: 3,
+      personHitDefault: 0.215, /* 产品定案：约五世遇一位真人层 */
+      infantMaxAge: 5, /* 5 岁及以下走娃娃专属句，避免 4–5 岁串日常成人库 */
       /* 禁止写入死因池 */
       bannedDeathCauses: ['suicide', '自杀']
     },
@@ -207,11 +207,25 @@
         recap: '袖中石片'
       },
       {
+        id: 'kept_warmth',
+        writeWhen: { kinds: ['choice'], tags: ['keep_object'] },
+        readIn: ['warm'],
+        text: '指腹蹭到一点旧器物的棱角，像有另一世的体温。',
+        recap: '旧物余温'
+      },
+      {
         id: 'river_fear',
         writeWhen: { kinds: ['choice'], tags: ['river_accident'] },
         readIn: ['daily'],
         text: '靠近深水时，你总会下意识停半步。',
         recap: '怕深水'
+      },
+      {
+        id: 'river_listen',
+        writeWhen: { kinds: ['choice'], tags: ['river_accident'] },
+        readIn: ['daily', 'warm'],
+        text: '雨声大起来时，你会先侧耳听水流有没有变急。',
+        recap: '听水声'
       }
     ],
 

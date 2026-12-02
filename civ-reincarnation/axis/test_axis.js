@@ -147,6 +147,39 @@ else ok('总条目达到加厚门槛');
 if (uniqN < 2500) fail('唯一日常句过少 ' + uniqN);
 else ok('唯一日常句达到加厚门槛（质量门槛）');
 
+/* 抉择三选项后果须互异 */
+var choiceBad = 0;
+var choiceN = 0;
+TL.SEGMENTS.forEach(function (s) {
+  (TL.CONTENT[s.id].choices || []).forEach(function (ch) {
+    choiceN++;
+    var opts = ch.options || [];
+    if (opts.length < 3) { choiceBad++; return; }
+    var cons = opts.map(function (o) { return o.consequence; });
+    if (new Set(cons).size < cons.length) choiceBad++;
+  });
+});
+if (choiceBad) fail('抉择后果撞车或不足三选 ' + choiceBad + '/' + choiceN);
+else ok('抉择三选后果互异 (' + choiceN + ')');
+
+/* 非娃娃世不得出现 infant 舞台句 */
+var infantLeak = 0;
+var grownLives = 0;
+for (var seedLeak = 1; seedLeak <= 40; seedLeak++) {
+  var stLeak = Eng.createState({ seed: seedLeak });
+  Eng.runToModern(stLeak, 500);
+  stLeak.lives.forEach(function (life) {
+    if (life.ageAtDeath <= (TL.RULES.infantMaxAge || 3)) return;
+    grownLives++;
+    life.lines.forEach(function (ln) {
+      if (ln.kind === 'infant') infantLeak++;
+    });
+  });
+}
+info('非娃娃世 infant 泄漏 ' + infantLeak + ' / grownLives ' + grownLives);
+if (infantLeak) fail('非娃娃世串入幼年瞬间句 ' + infantLeak);
+else ok('非娃娃世无 infant 串味');
+
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);
 var out = path.join(__dirname, 'test_axis.txt');

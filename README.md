@@ -4,7 +4,7 @@ Reusable prompts and try-today checklists from [@GHedgehog37598](https://x.com/G
 
 **Promise:** hot AI news → one thing an ordinary person can try today.
 
-**Play:** [Gate Sync](https://asdasdadadasa.github.io/practical-ai-lab-prompts/gate-sync/) — free browser game in this repo. Also: [`civ-reincarnation/`](./civ-reincarnation/) — 文明转生模拟器（open `axis/index.html`).
+**Play:** [Gate Sync](https://asdasdadadasa.github.io/practical-ai-lab-prompts/gate-sync/) — free browser game in this repo. Also: [`civ-reincarnation/`](./civ-reincarnation/) — 文明转生模拟器（open [`axis/index.html`](./civ-reincarnation/axis/index.html); see [`PLAY.md`](./civ-reincarnation/PLAY.md)).
 
 ## How to use
 

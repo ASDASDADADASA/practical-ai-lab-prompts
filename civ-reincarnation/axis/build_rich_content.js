@@ -389,7 +389,7 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 18, usedGlobal), 'festival', null, 8, 90);
   pushDaily(takeUnique(shuffle(pools.illness, idx + 7), 28, usedGlobal), 'illness', null, 1, 95);
   pushDaily(takeUnique(shuffle(pools.old, idx + 8), 28, usedGlobal), 'old', null, 55, 100);
-  pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 8);
+  pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 3);
 
   /* 时代感专库 */
   if (era < 9) {

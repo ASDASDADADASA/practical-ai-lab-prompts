@@ -202,6 +202,7 @@
   }
 
   function pickContent(rng, kind, ctx, usedIds, preferStage) {
+    var infantCap = RULES.infantMaxAge || 3;
     function idFree(item) {
       if (usedIds[item.id]) return false;
       if (ctx.runUsed && ctx.runUsed[item.id]) return false;
@@ -211,14 +212,20 @@
       if (ctx.runUsedText && item.text && ctx.runUsedText[item.text]) return false;
       return true;
     }
+    function stageOk(item) {
+      if (item.stage !== 'infant') return true;
+      if (preferStage === 'infant') return true;
+      /* 非明确要 infant 时，禁止串入幼年舞台句 */
+      return false;
+    }
     var pool = contentPool(ctx.segmentId, kind).filter(function (item) {
-      return idFree(item) && textFree(item) && whenOk(item.when, ctx);
+      return idFree(item) && textFree(item) && stageOk(item) && whenOk(item.when, ctx);
     });
     if (!pool.length) {
-      /* 正文已用尽时：仍避本世 id，优先未用正文的其它段副本不可再取，故退回段内未用 id */
+      /* 正文已用尽时：仍避本世 id，且继续禁止 infant 串味 */
       pool = contentPool(ctx.segmentId, kind).filter(function (item) {
         if (usedIds[item.id]) return false;
-        return whenOk(item.when, ctx);
+        return stageOk(item) && whenOk(item.when, ctx);
       });
     }
     if (!pool.length) return null;
@@ -228,6 +235,9 @@
         var stagedFresh = staged.filter(textFree);
         pool = stagedFresh.length ? stagedFresh : staged;
       }
+    } else if (ctx.age != null && ctx.age > infantCap) {
+      var grown = pool.filter(function (item) { return item.stage !== 'infant'; });
+      if (grown.length) pool = grown;
     }
     var item = pick(rng, pool);
     usedIds[item.id] = true;
@@ -469,10 +479,11 @@
       }
 
       IMPRINTS.forEach(function (im) {
-        if (!state.imprints[im.id]) return;
+        if (state.imprints[im.id] !== true) return;
         if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
           lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
           if (im.recap) recapBits.push(im.recap);
+          state.imprints[im.id] = 'shown'; /* 跨世印记每局只亮一次，避免刷屏 */
         }
       });
 
