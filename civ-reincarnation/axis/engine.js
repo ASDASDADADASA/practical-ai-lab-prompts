@@ -406,10 +406,13 @@
     var farmOk = liv === 'farm' || liv === 'garden';
     var huntOk = liv === 'forage' || liv === 'hunt' || liv === 'herd';
     var wildLiv = liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt';
-    /* 牧人生计：禁渔作／田作器物与勒进掌心 */
+    /* 牧人生计：禁渔作／田作器物、勒进掌心、崖壁踏脚（非两河牧作） */
     if (liv === 'herd') {
       if (FISH_WORK_MARK.test(t) || FARM_FIELD_MARK.test(t) || HERD_ROPE_BAN.test(t)) return false;
+      if (/崖壁上凿出|踏脚浅窝/.test(t)) return false;
     }
+    /* 河滩赶羊只给牧人；共用 youth 池不得把羊羔甩进渔猎世 */
+    if (/牧杖拨开河滩芦苇|走散的羊羔赶回/.test(t) && liv !== 'herd') return false;
     /* 真人／世界：仍禁共享 ——后缀碎屑与极地温带串味；世界句也要贴生计 */
     if (kind === 'world' || kind === 'people') {
       if (/——你肩头的布还潮着|——腕上被绳勒出一道浅印|——掌心还留着对方袖口的潮气|——下一班的人已经站到你背后/.test(t)) {
