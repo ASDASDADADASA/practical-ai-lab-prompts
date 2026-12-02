@@ -28,11 +28,11 @@ TL.SEGMENTS.forEach(function (s) {
   ['world', 'people', 'daily', 'warm', 'choices'].forEach(function (k) {
     if (!c[k] || !c[k].length) fail(s.id + '.' + k + ' 空白');
   });
-  if ((c.daily || []).length < 80) fail(s.id + '.daily <80');
-  if ((c.warm || []).length < 30) fail(s.id + '.warm <30');
-  if ((c.choices || []).length < 15) fail(s.id + '.choices <15');
-  if ((c.world || []).length < 6) fail(s.id + '.world <6');
-  if ((c.people || []).length < 6) fail(s.id + '.people <6');
+  if ((c.daily || []).length < 200) fail(s.id + '.daily <200');
+  if ((c.warm || []).length < 60) fail(s.id + '.warm <60');
+  if ((c.choices || []).length < 30) fail(s.id + '.choices <30');
+  if ((c.world || []).length < 12) fail(s.id + '.world <12');
+  if ((c.people || []).length < 12) fail(s.id + '.people <12');
 });
 
 TL.REGIONS.forEach(function (r) {
@@ -126,8 +126,25 @@ ok('各段起点可开局');
 
 var dupRate = withinTotal ? (100 * withinDup / withinTotal) : 0;
 info('单局内正文整句重复率 ' + dupRate.toFixed(2) + '% (' + withinDup + '/' + withinTotal + ')');
-if (dupRate > 12) fail('单局内整句重复率过高 ' + dupRate.toFixed(2) + '%');
+if (dupRate > 10) fail('单局内整句重复率过高 ' + dupRate.toFixed(2) + '%');
 else ok('单局内整句重复率可接受');
+
+/* 总量对标门槛（低于案例站仍报 INFO，过低才 FAIL） */
+var totEntries = 0;
+var uniqDaily = Object.create(null);
+TL.SEGMENTS.forEach(function (s) {
+  var c = TL.CONTENT[s.id];
+  ['daily', 'warm', 'choices', 'world', 'people'].forEach(function (k) {
+    totEntries += (c[k] || []).length;
+  });
+  (c.daily || []).forEach(function (d) { uniqDaily[d.text] = 1; });
+});
+var uniqN = Object.keys(uniqDaily).length;
+info('总条目 ' + totEntries + '；唯一日常句 ' + uniqN);
+if (totEntries < 12000) fail('总条目过低 ' + totEntries + '（目标逼近案例站约16000）');
+else ok('总条目达到加厚门槛');
+if (uniqN < 5000) fail('唯一日常句过少 ' + uniqN);
+else ok('唯一日常句达到加厚门槛');
 
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);

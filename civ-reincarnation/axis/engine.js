@@ -311,6 +311,11 @@
           fallback: true
         });
       }
+      /* 短命世再抢一句记得住的瞬间（仍走 infant 闸门） */
+      if (ageAtDeath <= 2) {
+        var mem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, ageAtDeath, 'infant', fill);
+        if (mem) noteItem(mem);
+      }
       lines.push({
         kind: 'death',
         age: ageAtDeath,

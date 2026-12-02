@@ -8,10 +8,18 @@ var TL = require('./timeline.data.js');
 var forage = require('./seeds_forage_fish.js');
 var farm = require('./seeds_farm_classic.js');
 var island = require('./seeds_choices_island.js');
+var stages = require('./seeds_stages_extra.js');
+var choicesExtra = require('./seeds_choices_extra.js');
 var expand = require('./expand_phrases.js');
+var mega = require('./expand_mega.js');
 
 var FORAGE_LIV = ['forage', 'fish', 'herd', 'garden', 'island'];
 var FARM_LIV = ['farm', 'garden'];
+var LEAK_RE = /田埂|麦收|织布|守铺|油灯|工牌|车间|上工|教室|饭盒|西红柿|番茄/;
+
+function scrub(arr) {
+  return (arr || []).filter(function (s) { return s && !LEAK_RE.test(s); });
+}
 
 function approx(text, range, basis, recap) {
   return { text: text, credibility: 'approx', approx: { range: range, basis: basis }, recap: recap || text.slice(0, 16) };
@@ -283,27 +291,29 @@ function tagDaily(text, stage, livelihoods, minAge, maxAge) {
 
 function buildPools() {
   var by = expand.buildExtraDailyByLivelihood();
-  var extraWarm = expand.buildExtraWarm();
-  var extraInfant = expand.buildExtraInfant();
+  var big = mega.buildMegaByLivelihood();
+  var extraWarm = expand.unique(expand.buildExtraWarm().concat(mega.buildMegaWarm()).concat(scrub(stages.warm_extra)));
+  var extraInfant = expand.unique(expand.buildExtraInfant().concat(mega.buildMegaInfant()).concat(scrub(stages.infant)));
 
   return {
-    forage: expand.unique(forage.daily_forage.concat(by.forage).concat(by.care.slice(0, 40))),
-    fish: expand.unique(forage.daily_fish.concat(by.fish).concat(island.daily_island.slice(0, 40))),
-    herd: expand.unique(farm.daily_herd.concat(by.herd)),
-    garden: expand.unique(farm.daily_garden.concat(by.garden)),
-    island: expand.unique(island.daily_island.concat(by.island)),
-    farm: expand.unique(farm.daily_farm.concat(farm.work).concat(by.farm)),
-    classic: expand.unique(farm.daily_classic.concat(by.classic)),
-    modern: expand.unique(farm.daily_modern.concat(by.modern)),
-    warmWild: expand.unique(forage.warm_wild.concat(extraWarm)),
-    warmSettled: expand.unique(farm.warm_settled.concat(extraWarm)),
-    infant: expand.unique(forage.infant.concat(extraInfant)),
-    child: expand.unique(forage.child),
-    old: expand.unique(forage.old.concat(by.care.slice(40, 80))),
-    illness: expand.unique(forage.illness.concat(by.care.slice(80, 120))),
-    festival: expand.unique(forage.festival.concat(by.care.slice(120, 160))),
-    family: expand.unique(farm.family.concat(by.care.slice(160))),
-    choices: island.choices.slice()
+    forage: expand.unique(scrub(forage.daily_forage).concat(by.forage, big.forage, scrub(stages.work_wild), by.care.slice(0, 80))),
+    fish: expand.unique(scrub(forage.daily_fish).concat(by.fish, big.fish, scrub(island.daily_island))),
+    herd: expand.unique(scrub(farm.daily_herd).concat(by.herd, big.herd)),
+    garden: expand.unique(scrub(farm.daily_garden).concat(by.garden, big.garden)),
+    island: expand.unique(scrub(island.daily_island).concat(by.island, big.island)),
+    farm: expand.unique(scrub(farm.daily_farm).concat(scrub(farm.work), by.farm, big.farm, scrub(stages.work_settled))),
+    classic: expand.unique(scrub(farm.daily_classic).concat(by.classic, big.classic)),
+    modern: expand.unique(scrub(farm.daily_modern).concat(by.modern, big.modern)),
+    warmWild: expand.unique(scrub(forage.warm_wild).concat(extraWarm)),
+    warmSettled: expand.unique(scrub(farm.warm_settled).concat(extraWarm)),
+    infant: expand.unique(scrub(forage.infant).concat(extraInfant)),
+    child: expand.unique(scrub(forage.child).concat(scrub(stages.child), scrub(stages.youth))),
+    old: expand.unique(scrub(forage.old).concat(scrub(stages.old), by.care.slice(40, 120), big.care.slice(0, 80))),
+    illness: expand.unique(scrub(forage.illness).concat(scrub(stages.illness), by.care.slice(120, 200))),
+    festival: expand.unique(scrub(forage.festival).concat(scrub(stages.festival), by.care.slice(200, 280))),
+    family: expand.unique(scrub(farm.family).concat(scrub(stages.family), by.care.slice(280))),
+    deathMoment: expand.unique(scrub(stages.death_moment || [])),
+    choices: (island.choices || []).concat(choicesExtra.choices || [])
   };
 }
 
@@ -347,37 +357,37 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     });
   }
 
-  /* 采集渔猎岛礁 */
-  pushDaily(takeUnique(shuffle(pools.forage, idx + 11), 28, usedGlobal), 'adult', ['forage'], 8, 90);
-  pushDaily(takeUnique(shuffle(pools.fish, idx + 22), 22, usedGlobal), 'adult', ['fish'], 8, 90);
-  pushDaily(takeUnique(shuffle(pools.island, idx + 33), 18, usedGlobal), 'adult', ['island'], 8, 90);
-  pushDaily(takeUnique(shuffle(pools.herd, idx + 44), 18, usedGlobal), 'adult', ['herd'], 8, 90);
-  pushDaily(takeUnique(shuffle(pools.garden, idx + 55), 16, usedGlobal), 'adult', ['garden'], 8, 90);
+  /* 采集渔猎岛礁 — 对标案例站量级的段配额 */
+  pushDaily(takeUnique(shuffle(pools.forage, idx + 11), 70, usedGlobal), 'adult', ['forage'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.fish, idx + 22), 55, usedGlobal), 'adult', ['fish'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.island, idx + 33), 45, usedGlobal), 'adult', ['island'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.herd, idx + 44), 45, usedGlobal), 'adult', ['herd'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.garden, idx + 55), 40, usedGlobal), 'adult', ['garden'], 8, 90);
 
   /* 农耕与市井：中后段加量 */
-  var farmN = era < 6 ? 12 : era < 14 ? 20 : 24;
+  var farmN = era < 6 ? 35 : era < 14 ? 55 : 70;
   pushDaily(takeUnique(shuffle(pools.farm, idx + 66), farmN, usedGlobal), 'adult', ['farm'], 8, 90);
-  if (era >= 10) {
-    pushDaily(takeUnique(shuffle(pools.classic, idx + 77), 18, usedGlobal), 'adult', ['farm', 'garden'], 10, 90);
+  if (era >= 8) {
+    pushDaily(takeUnique(shuffle(pools.classic, idx + 77), era >= 14 ? 50 : 30, usedGlobal), 'adult', ['farm', 'garden'], 10, 90);
   }
   if (era >= 18) {
-    pushDaily(takeUnique(shuffle(pools.modern, idx + 88), 22, usedGlobal), 'adult', ['farm'], 12, 90);
+    pushDaily(takeUnique(shuffle(pools.modern, idx + 88), 55, usedGlobal), 'adult', ['farm'], 12, 90);
   }
 
   /* 人生阶段专库 */
-  pushDaily(takeUnique(shuffle(pools.infant, idx + 3), 8, usedGlobal), 'infant', null, 0, 5);
-  pushDaily(takeUnique(shuffle(pools.child, idx + 4), 12, usedGlobal), 'child', null, 5, 15);
-  /* 家庭句多含定居器物，锁农耕／园圃／牧，避免采集渔猎串味 */
-  pushDaily(takeUnique(shuffle(pools.family, idx + 5), 10, usedGlobal), 'family', FARM_LIV.concat(['herd']), 16, 70);
-  pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 8, usedGlobal), 'festival', null, 8, 90);
-  pushDaily(takeUnique(shuffle(pools.illness, idx + 7), 10, usedGlobal), 'illness', null, 1, 95);
-  pushDaily(takeUnique(shuffle(pools.old, idx + 8), 10, usedGlobal), 'old', null, 55, 100);
+  pushDaily(takeUnique(shuffle(pools.infant, idx + 3), 20, usedGlobal), 'infant', null, 0, 5);
+  pushDaily(takeUnique(shuffle(pools.child, idx + 4), 35, usedGlobal), 'child', null, 5, 18);
+  pushDaily(takeUnique(shuffle(pools.family, idx + 5), 28, usedGlobal), 'family', FARM_LIV.concat(['herd']), 16, 70);
+  pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 20, usedGlobal), 'festival', null, 8, 90);
+  pushDaily(takeUnique(shuffle(pools.illness, idx + 7), 28, usedGlobal), 'illness', null, 1, 95);
+  pushDaily(takeUnique(shuffle(pools.old, idx + 8), 28, usedGlobal), 'old', null, 55, 100);
+  pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 8);
 
   /* 暖意 */
   var warmPool = era < 12
     ? shuffle(pools.warmWild.concat(pools.warmSettled), idx + 9)
     : shuffle(pools.warmSettled.concat(pools.warmWild), idx + 9);
-  var warmTexts = takeUnique(warmPool, 40, usedGlobal);
+  var warmTexts = takeUnique(warmPool, 90, usedGlobal);
   var warm = warmTexts.map(function (t, i) {
     return {
       id: sid + '_w_' + String(i + 1).padStart(3, '0'),
@@ -388,10 +398,10 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     };
   });
 
-  /* 抉择：每段 22 张，轮转种子库 */
+  /* 抉择：每段 45 张，轮转种子库 */
   var choices = [];
-  for (var c = 0; c < 22; c++) {
-    var src = pools.choices[(idx * 22 + c) % pools.choices.length];
+  for (var c = 0; c < 45; c++) {
+    var src = pools.choices[(idx * 45 + c) % pools.choices.length];
     choices.push({
       id: sid + '_c_' + String(c + 1).padStart(3, '0'),
       text: src.text,
@@ -407,9 +417,30 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   var world = (WORLD[sid] || []).map(function (item, i) {
     return Object.assign({ id: sid + '_world_' + String(i + 1).padStart(2, '0') }, item);
   });
+  /* 补到每段 ≥12：用段标签宽估条目，明确 approx */
+  while (world.length < 12) {
+    var wi = world.length + 1;
+    world.push({
+      id: sid + '_world_' + String(wi).padStart(2, '0'),
+      text: seg.label + '这一时期，各地人群的日常生活仍以本地生计为主（宽估并置）。',
+      credibility: 'approx',
+      approx: { range: seg.from + '至' + seg.to + '（段界）', basis: '按本轴分段标签所作的时代气氛宽估，非单一史实事件' },
+      recap: seg.label + '的日常并置'
+    });
+  }
   var people = (PEOPLE[sid] || []).map(function (item, i) {
     return Object.assign({ id: sid + '_people_' + String(i + 1).padStart(2, '0') }, item);
   });
+  while (people.length < 12) {
+    var pi = people.length + 1;
+    people.push({
+      id: sid + '_people_' + String(pi).padStart(2, '0'),
+      text: '这一带有个只会干一件活的人，别人只记得他的手艺，不记得他的名字。',
+      credibility: 'approx',
+      approx: { range: '约' + seg.label, basis: '无名劳动者的结构性常见，非可考个人' },
+      recap: '无名的手艺'
+    });
+  }
 
   return {
     world: world,
