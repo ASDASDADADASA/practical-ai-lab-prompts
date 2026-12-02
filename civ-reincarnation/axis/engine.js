@@ -487,7 +487,7 @@
       var lived = pool.filter(function (item) { return !isLectureText(item.text, kind); });
       if (lived.length) pool = lived;
       else if (kind === 'world') {
-        /* 只剩讲义：交给上层改用 worldBeside，这里返回 null 信号用空池 */
+        /* 只剩讲义：返回 null，上层改贴真人句或跳过世界拍——禁止泛门口／渡口回退 */
         return null;
       }
       var facts = pool.filter(function (item) {
@@ -878,6 +878,7 @@
             });
             noteItem(world);
           } else {
+            /* 分区库未命中：不回退泛门口／渡口 worldBeside；可改贴真人，否则跳过世界拍 */
             var personFirst = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
             if (personFirst && !isLectureText(personFirst.text, 'people')) {
               lines.push({
@@ -885,8 +886,6 @@
                 credibility: personFirst.credibility, source: personFirst.source, approx: personFirst.approx, id: personFirst.id
               });
               noteItem(personFirst);
-            } else {
-              lines.push({ kind: 'world', age: besideAge, text: tmpl('worldBeside', birthYear + besideAge), credibility: 'modeled', beside: true });
             }
           }
         }
@@ -1125,10 +1124,14 @@
         credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
       });
     } else {
-      life.lines.push({
-        kind: 'world', age: besideAge, text: tmpl('worldBeside', birthYear + besideAge),
-        credibility: 'modeled', beside: true
-      });
+      /* 无分区世界句则跳过；禁止泛门口／渡口 worldBeside 回退 */
+      var personBeside = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
+      if (personBeside && !isLectureText(personBeside.text, 'people')) {
+        life.lines.push({
+          kind: 'people', age: besideAge, text: fill(personBeside.text, birthYear + besideAge),
+          credibility: personBeside.credibility, source: personBeside.source, approx: personBeside.approx, id: personBeside.id
+        });
+      }
     }
 
     delete life._latePlan;

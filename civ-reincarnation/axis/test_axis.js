@@ -602,9 +602,23 @@ for (var seedA = 1; seedA <= 30; seedA++) {
     }
   });
 }
-info('胶水句 ' + glueHits + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown + '；缺residue ' + residueMissing);
+var besideFallback = 0;
+var GENERIC_BESIDE_RE = /集市尽头新贴的告示墨还没干|渡口排队时，前面的人把远方的粮价|你看见门口多了一张纸条|邻棚有人回来得晚，只说码头|驿路上的人把靴子里的沙倒出，说前面的渡口/;
+for (var seedB = 1; seedB <= 30; seedB++) {
+  var stB = Eng.createState({ seed: seedB });
+  Eng.runToModern(stB, 500);
+  stB.lives.forEach(function (life) {
+    (life.lines || []).forEach(function (ln) {
+      if (ln.beside) besideFallback++;
+      if (GENERIC_BESIDE_RE.test(ln.text || '')) besideFallback++;
+    });
+  });
+}
+info('胶水句 ' + glueHits + '；泛worldBeside回退 ' + besideFallback + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown + '；缺residue ' + residueMissing);
 if (glueHits > 0) fail('已玩世流仍含 sceneContinue 胶水 ' + glueHits);
 else ok('已玩世流无 sceneContinue 胶水');
+if (besideFallback > 0) fail('仍有泛 worldBeside 回退 ' + besideFallback);
+else ok('无泛 worldBeside 回退');
 if (worldLines && lectureWorld / worldLines > 0.08) fail('讲义世界层占比过高');
 else ok('世界/真人讲义感受控');
 if (worldLines && worldLived / worldLines < 0.55) fail('世界层现场句过少');
