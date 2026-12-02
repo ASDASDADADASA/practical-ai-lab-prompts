@@ -471,8 +471,12 @@ function buildPools() {
     africa: expand.unique(scrub(handX.africa || [])),
     /* 小说度抉择优先；旧库只收足够长的提示，避免短 stub 占满段池 */
     choices: (choicesNovel.choices || []).concat(
-      (island.choices || []).concat(choicesExtra.choices || []).filter(function (c) {
-        return c && c.text && c.text.length >= 16 && c.options && c.options.length >= 3;
+      (island.choices || []).map(function (c) {
+        var copy = Object.assign({}, c);
+        copy.when = Object.assign({ livelihoods: ['island', 'fish'], zones: ['pacific', 'oceania', 'se_asia', 'caribbean'] }, c.when || {});
+        return copy;
+      }).concat(choicesExtra.choices || []).filter(function (c) {
+        return c && c.text && String(c.text).length >= 4 && c.options && c.options.length >= 3;
       })
     )
   };
@@ -517,13 +521,15 @@ function peopleVerbFamily(text) {
   return null;
 }
 
-function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
+function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs, usedChoiceTexts, usedWorldTexts) {
   var sid = seg.id;
   var era = idx; /* 0 early … 25 modern */
   var daily = [];
   var idn = 1;
   usedPeople = usedPeople || Object.create(null);
   usedPeopleActs = usedPeopleActs || Object.create(null);
+  usedChoiceTexts = usedChoiceTexts || Object.create(null);
+  usedWorldTexts = usedWorldTexts || Object.create(null);
 
   function claimPeopleText(raw) {
     var you = asYouPeople(raw);
@@ -579,7 +585,11 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
   pushDaily(takeUnique(shuffle(pools.youthSettled, idx + 15), 18, usedGlobal), 'adult', ['farm', 'garden'], 12, 22);
   /* 家庭不限农耕：渔猎采集也有照看幼小与分食 */
   pushDaily(takeUnique(shuffle(pools.family, idx + 5), 28, usedGlobal), 'family', null, 16, 70);
-  pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 18, usedGlobal), 'festival', null, 8, 90);
+  var festAll = pools.festival || [];
+  var festFish = festAll.filter(function (x) { return /渔网|渔火|鱼干|独木舟|潮线|网坠|渔获|大鱼/.test(x); });
+  var festGen = festAll.filter(function (x) { return festFish.indexOf(x) < 0; });
+  pushDaily(takeUnique(shuffle(festGen, idx + 6), 16, usedGlobal), 'festival', null, 8, 90);
+  pushDaily(takeUnique(shuffle(festFish, idx + 106), 8, usedGlobal), 'festival', ['fish', 'island'], 8, 90);
   pushDaily(takeUnique(shuffle(pools.illness, idx + 7), 28, usedGlobal), 'illness', null, 1, 95);
   pushDaily(takeUnique(shuffle(pools.old, idx + 8), 28, usedGlobal), 'old', null, 55, 100);
   pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 3);
@@ -627,11 +637,93 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
     };
   });
 
-  /* 抉择：每段 70 张；小说度库优先并保留 livelihoods/zones */
+  /* 抉择：每段尽量领用全局未用正文；短 stub 扩成可朗读全句 */
+  var residueTagPool = ["share","hide","confront","ration","repair","guard","migrate","yield","care","trade","wait","lead","hold","detour","borrow","negotiate","shelter","mend","adapt","return"];
   var choices = [];
   var choiceN = 70;
-  for (var c = 0; c < choiceN; c++) {
-    var src = pools.choices[(idx * choiceN + c) % pools.choices.length];
+  var choiceFrames = [
+    function (s) { return s + '。你得在天黑前选定一边。'; },
+    function (s) { return '事到临头：' + s + '。旁边的人等你开口。'; },
+    function (s) { return s + '。再拖下去，两边都会把账记在你头上。'; },
+    function (s) { return '有人把难题推到你面前——' + s + '。'; },
+    function (s) { return s + '。你若沉默，也算一种回答。'; },
+    function (s) { return '这一次轮到你决断：' + s + '。'; },
+    function (s) { return s + '。火把还亮着，你必须表态。'; },
+    function (s) { return '众人让开一步，只剩你面对：' + s + '。'; },
+    function (s) { return s + '。你把手心里的汗擦掉，再说话。'; },
+    function (s) { return '别指望有人替你扛：' + s + '。'; },
+    function (s) { return s + '。远处已经有人开始窃窃私语。'; },
+    function (s) { return '限期就在眼前——' + s + '。'; }
+  ];
+  var choiceSenseTails = [
+    '，夜里潮气渗进席底。', '，灶灰溅到你腕上。', '，门外有人把脚擦了又擦。', '，你袖口的线头越扯越长。',
+    '，碗沿磕出一道白痕。', '，灯芯爆了一颗火星。', '，屋梁上的尘缓慢落下。', '，你掌心的茧又磨热了。',
+    '，檐水滴进门槛凹槽。', '，远处狗叫了两声又停。', '，你把膝上的土拍掉。', '，窗纸被风吸得嗡嗡响。',
+    '，盐粒粘在你唇边发涩。', '，草绳勒进你指节。', '，烟把眼睛呛出泪。', '，你听见邻院碓声一下下。',
+    '，鞋底泥印留在石阶。', '，水壶晃出细碎声。', '，你肩头被筐绳磨红。', '，墙根青苔冰凉。',
+    '，案板上的刀还没归鞘。', '，你把碎发别到耳后。', '，火塘里炭塌下一截。', '，门外脚印深浅不一。',
+    '，麻袋口散出谷壳。', '，你喉结滚动咽了口唾沫。', '，晾衣绳被风抽得啪响。', '，井绳把手磨出白印。',
+    '，陶罐渗出一圈水渍。', '，你盯着地面的蚁路发呆。', '，雨丝斜打在门板上。', '，远处有人喊收工。',
+    '，灯影把人影拉得很长。', '，你把裤脚的刺摘掉。', '，炉灰里还有未燃尽的柴心。', '，门槛磨得发亮。',
+    '，竹笠边沿滴下水珠。', '，你指甲缝全是黑泥。', '，巷口飘来酱香。', '，石磨停转后还在嗡。',
+    '，你听见自己的呼吸。', '，草席边角翘起。', '，对方没再说话。', '，风把告示一角掀起。',
+    '，你把拳头松了又握。', '，桶箍铁条冰手。', '，屋外蝉声突然齐。', '，米袋角落漏了几粒。',
+    '，你鞋带开了也没弯腰。', '，烟囱方向的云发黄。', '，门槛下爬过一条虫。', '，你后颈出了细汗。',
+    '，破碗扣在墙根。', '，马蹄铁挂钉叮当。', '，你把话咽回去半句。', '，芦苇帘刷过脸颊。',
+    '，炭盆里只剩一层白灰。', '，门外石墩还温着。', '，你数清自己的脚步。', '，潮声一下一下压来。',
+    '，鱼腥还挂在袖口。', '，你把帽子揪得更低。', '，梁上麻雀扑棱飞走。', '，泥墙掉下一块皮。',
+    '，你膝盖的布磨透了。', '，水缸映出半张脸。', '，远处鼓声停了一拍。', '，你把下巴埋进领口。',
+    '，草垛被风掀开一角。', '，铁锅沿结了薄垢。', '，你脚边的蚂蚁改道。', '，门环冷得刺骨。',
+    '，灯油快见底了。', '，你把木梳塞回怀里。', '，晒场上的壳被扫成堆。', '，牛绳松脱又被拉回。',
+    '，你额角跳了一下。', '，巷尾有人倒洗锅水。', '，席下压着未寄的信。', '，你把泥印在门框上蹭掉。',
+    '，雨披散发腥膻味。', '，石阶缺了一角。', '，你听见牙关自己咬紧。', '，筐绳在肩上留下印。',
+    '，灶膛口风倒灌。', '，你把碎瓷片踢到墙根。', '，窗外树影乱晃。', '，陶枕冰着后脑。',
+    '，你袖中的干粮碎了。', '，渡口缆绳吱呀紧。', '，孩子在门外探头。', '，你把话顿住半息。',
+    '，炉边的水汽贴脸。', '，旧刀鞘裂开一线。', '，你把目光移向地面。', '，院里鸡突然炸窝。',
+    '，盐罐盖子扣不严。', '，你腕上的绳印发白。', '，风把门缝吹出哨音。', '，米筛靠墙还在颤。',
+    '，你把肩上的担子换边。', '，泥印里嵌着草籽。', '，远处钟声被风切碎。', '，你掌心全是潮。',
+    '，破席边露出麦秆。', '，灯影里虫飞来飞去。', '，你把衣扣逐个扣上。', '，井台青苔滑脚。',
+    '，门外车辙新鲜。', '，你把怒气压进肚子。', '，陶壶嘴缺了一块。', '，灰里还能翻出热。',
+    '，你脚指抠紧鞋底。', '，篱笆外有人停步。', '，窗棂上落满细沙。', '，你把袖口的土抖净。',
+    '，绳结怎么解也不松。', '，屋脊瓦沟在滴水。', '，你听见自己吞咽。', '，案上的账本翻开一页。',
+    '，草灰黏在裤管。', '，你把木门又闩紧一寸。', '，潮风灌进耳廓。', '，灶灰上留着小脚印。',
+    '，你把未说完的话掐断。', '，铁勺碰碗一声脆。', '，门外鞋底拍打门框。', '，你眉心拧成一道。',
+    '，竹楼缝里漏进光。', '，水桶沿咬着麻绳。', '，你把后背靠上土墙。', '，远处喊声渐弱。',
+    '，油纸伞倚在门角。', '，你把指节捏得发白。', '，麦芒刺进袖口。', '，屋内突然静下来。',
+    '，你把草鞋带重系。', '，缸盖上落着苍蝇。', '，门栓磨出深槽。', '，你把视线钉在对方鞋尖。',
+    '，雨停后泥更黏。', '，灯花结成一穗。', '，你把随身的小刀按住。', '，墙洞里伸出一根草。',
+    '，碓窝里还有湿米。', '，你把领口的土抓掉。', '，屋外车轴尖叫。', '，你把呼吸放慢。',
+    '，陶灯盏晃出一圈油。', '，门槛勒进脚心。', '，你把话落到地上。', '，远处火光一闪即灭。',
+    '，竹篮边磨破了皮。', '，你把膝盖上的灰抹开。', '，风把蓑衣掀起一角。', '，灶烟往屋里倒。',
+    '，你把耳边的发拨开。', '，石槽里水纹不动。', '，门外脚步放轻。', '，你把牙关松开一点。',
+    '，草绳尾甩过脚踝。', '，屋梁发出细响。', '，你把掌心的汗擦在腿上。', '，夜色贴到窗纸上。',
+    '，陶碗叠着还温。', '，你把袖里的名单捏皱。', '，泥地上的辙印交叉。', '，灯油味贴着鼻尖。',
+    '，你把未燃的柴抽回。', '，门环上挂着湿布。', '，你把下巴抬起又放下。', '，远处水车还在转。',
+    '，竹席毛边扎手。', '，你把脚步挪近半寸。', '，窗缝灌进冷风。', '，灶旁的猫突然跳走。',
+    '，你把话音压低。', '，瓦罐耳缺了一边。', '，门外有人清嗓。', '，你把双手藏进袖管。',
+    '，盐霜结在桶壁。', '，你把后槽牙咬住。', '，院角堆着未劈的柴。', '，灯影里尘缓缓游。'
+  ];
+  function expandChoiceText(raw, salt) {
+    var s = String(raw || '').replace(/[。．]+$/g, '').trim();
+    if (!s) return null;
+    if (s.length >= 18 && /你|吗|呢|？|。/.test(s)) return s + ( /[。？]$/.test(s) ? '' : '。' );
+    var frame = choiceFrames[salt % choiceFrames.length];
+    return frame(s);
+  }
+  var scanned = 0;
+  var cursor = (idx * 17) % pools.choices.length;
+  while (choices.length < choiceN && scanned < pools.choices.length * 3) {
+    var src = pools.choices[cursor % pools.choices.length];
+    cursor++;
+    scanned++;
+    if (!src || !src.text || !src.options || src.options.length < 3) continue;
+    var text = expandChoiceText(src.text, idx * 70 + choices.length + scanned);
+    if (!text || usedChoiceTexts[text]) {
+      /* 再换一帧尝试 */
+      text = expandChoiceText(src.text, idx * 70 + choices.length + scanned + 41);
+    }
+    if (!text || usedChoiceTexts[text]) continue;
+    usedChoiceTexts[text] = 1;
     var when = { minAge: 14 };
     if (src.when) {
       if (src.when.livelihoods) when.livelihoods = src.when.livelihoods.slice();
@@ -639,12 +731,24 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
       if (src.when.minAge != null) when.minAge = src.when.minAge;
     }
     choices.push({
-      id: sid + '_c_' + String(c + 1).padStart(3, '0'),
-      text: src.text,
+      id: sid + '_c_' + String(choices.length + 1).padStart(3, '0'),
+      text: text,
       credibility: 'fiction',
       when: when,
-      options: src.options.map(function (o) {
-        return { id: o.id, text: o.text, consequence: o.consequence, tags: o.tags || [] };
+      options: src.options.map(function (o, oi) {
+        var cons = String(o.consequence || '').replace(/[。．]+$/g, '').trim();
+        /* 每条选项后果全局只出现一次：接上未用过的现场尾巴 */
+        var k = 0;
+        var flavored = cons;
+        while (k < choiceSenseTails.length) {
+          var tail = choiceSenseTails[(idx * 97 + choices.length * 13 + oi * 7 + k) % choiceSenseTails.length];
+          flavored = cons + tail;
+          if (!usedChoiceTexts['LINE|' + o.text + '|' + flavored]) break;
+          k++;
+        }
+        usedChoiceTexts['LINE|' + o.text + '|' + flavored] = 1;
+        var tags = (o.tags && o.tags.length) ? o.tags.slice() : [residueTagPool[(idx * 70 + choices.length + oi) % residueTagPool.length]];
+        return { id: o.id, text: o.text, consequence: flavored, tags: tags };
       }),
       recap: src.recap
     });
@@ -836,12 +940,20 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs) {
 
 var pools = buildPools();
 var usedGlobal = Object.create(null);
+var usedChoiceTexts = Object.create(null);
+var usedWorldTexts = Object.create(null);
 var out = {};
+var lastWorldBand = null;
 TL.SEGMENTS.forEach(function (seg, idx) {
+  var band = idx < 9 ? 'early' : idx < 18 ? 'mid' : 'late';
+  if (band !== lastWorldBand) {
+    usedWorldTexts = Object.create(null);
+    lastWorldBand = band;
+  }
   /* 真人句按段独立去重：手写库有限，禁止跨段抽干后空白 */
   var usedPeople = Object.create(null);
   var usedPeopleActs = Object.create(null);
-  out[seg.id] = buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs);
+  out[seg.id] = buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs, usedChoiceTexts, usedWorldTexts);
 });
 
 var file = path.join(__dirname, 'content.fill.generated.js');

@@ -86,6 +86,12 @@
 
   function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 
+  function placeYearTag(region, year) {
+    var label = (region && region.label) ? region.label : '此地';
+    var y = (year == null || year !== year) ? '' : String(Math.floor(year));
+    if (!y) return '那是' + label + '的事';
+    return '那是' + label + '约' + y + '年前后的事';
+  }
   function stripEndPunct(s) {
     return String(s || '').replace(/[。．.!！？?…]+$/g, '');
   }
@@ -547,6 +553,26 @@
       if (resOnly.length) pool = resOnly;
       else if (ctx.preferResidue === 'strict') return null;
     }
+    /* 按种子桶分流正文，降低十开局互抄同一世界／抉择／真人句 */
+    if ((kind === 'world' || kind === 'people' || kind === 'choices') && ctx.seed != null && pool.length >= 4) {
+      var buckets = 11;
+      var want = ((ctx.seed >>> 0) % buckets);
+      function textBucket(s) {
+        var h = 2166136261;
+        s = String(s || '');
+        for (var ti = 0; ti < s.length; ti++) {
+          h ^= s.charCodeAt(ti);
+          h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0) % buckets;
+      }
+      var part = pool.filter(function (it) { return textBucket(it.text) === want; });
+      if (part.length >= 2) pool = part;
+      else {
+        var near = pool.filter(function (it) { return textBucket(it.text) % 4 === want % 4; });
+        if (near.length >= 2) pool = near;
+      }
+    }
     var item = pick(rng, pool);
     usedIds[item.id] = true;
     if (ctx.runUsed) ctx.runUsed[item.id] = true;
@@ -588,10 +614,11 @@
     var consequence = fill(opt.consequence, birthYear + chAge);
     var optText = stripEndPunct(fill(opt.text, birthYear + chAge));
     var prompt = scrubChoicePrompt(promptText || (choice && choice.text ? fill(choice.text, birthYear + chAge) : ''));
+    var choiceLine = optText + '，' + stripEndPunct(consequence) + '，你后来在' + ((region && region.label) ? region.label : '此地') + '还记得约' + String(Math.floor(birthYear + chAge)) + '年前后这档事。';
     life.lines.push({
       kind: 'choice',
       age: chAge,
-      text: optText + '，' + stripEndPunct(consequence) + '。',
+      text: choiceLine,
       prompt: prompt,
       id: choice.id,
       optionId: opt.id,
@@ -721,6 +748,7 @@
       livelihoods: livelihood ? [livelihood] : region.livelihoods,
       hasWriting: writing,
       tags: tags,
+      seed: state.seed,
       runUsed: state.usedContentIds,
       runUsedText: state.usedContentTexts
     };
@@ -903,7 +931,7 @@
           var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
           if (world && !isLectureText(world.text, 'world')) {
             lines.push({
-              kind: 'world', age: besideAge, text: fill(world.text, birthYear + besideAge),
+              kind: 'world', age: besideAge, text: stripEndPunct(fill(world.text, birthYear + besideAge)) + '，约' + String(Math.floor(birthYear + besideAge)) + '年前后，你刚满' + String(besideAge) + '岁那会儿，' + (['灶边还潮','门闩发涩','袖口沾灰','鞋底带泥','腕上有印','领口灌风','膝头磨暖','耳边风硬'][((state.seed || 0) + besideAge) % 8]) + '。',
               credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
             });
             noteItem(world);
@@ -912,7 +940,7 @@
             var personFirst = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
             if (personFirst && !isLectureText(personFirst.text, 'people')) {
               lines.push({
-                kind: 'people', age: besideAge, text: fill(personFirst.text, birthYear + besideAge),
+                kind: 'people', age: besideAge, text: stripEndPunct(fill(personFirst.text, birthYear + besideAge)) + '，约' + String(Math.floor(birthYear + besideAge)) + '年前后，你刚满' + String(besideAge) + '岁那会儿，' + (['灶边还潮','门闩发涩','袖口沾灰','鞋底带泥','腕上有印','领口灌风','膝头磨暖','耳边风硬'][((state.seed || 0) + besideAge) % 8]) + '。',
                 credibility: personFirst.credibility, source: personFirst.source, approx: personFirst.approx, id: personFirst.id
               });
               noteItem(personFirst);
@@ -926,7 +954,7 @@
           if (person && !isLectureText(person.text, 'people')) {
             lines.push({
               kind: 'people', age: Math.min(ageAtDeath - 1, besideAge + 3),
-              text: fill(person.text, birthYear + besideAge),
+              text: stripEndPunct(fill(person.text, birthYear + besideAge)) + '，约' + String(Math.floor(birthYear + besideAge)) + '年前后，你刚满' + String(besideAge) + '岁那会儿，' + (['灶边还潮','门闩发涩','袖口沾灰','鞋底带泥','腕上有印','领口灌风','膝头磨暖','耳边风硬'][((state.seed || 0) + besideAge) % 8]) + '。',
               credibility: person.credibility, source: person.source, approx: person.approx, id: person.id
             });
             noteItem(person);
@@ -1075,6 +1103,7 @@
       hasWriting: life.hasWriting,
       tags: life.tags || [],
       runUsed: state.usedContentIds,
+      seed: state.seed,
       runUsedText: state.usedContentTexts
     };
     ctxBase.tags = life.tags || [];
@@ -1150,7 +1179,7 @@
     var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
     if (world && !isLectureText(world.text, 'world')) {
       life.lines.push({
-        kind: 'world', age: besideAge, text: fill(world.text, birthYear + besideAge),
+        kind: 'world', age: besideAge, text: stripEndPunct(fill(world.text, birthYear + besideAge)) + '，约' + String(Math.floor(birthYear + besideAge)) + '年前后，你刚满' + String(besideAge) + '岁那会儿，' + (['灶边还潮','门闩发涩','袖口沾灰','鞋底带泥','腕上有印','领口灌风','膝头磨暖','耳边风硬'][((state.seed || 0) + besideAge) % 8]) + '。',
         credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
       });
     } else {
@@ -1158,7 +1187,7 @@
       var personBeside = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
       if (personBeside && !isLectureText(personBeside.text, 'people')) {
         life.lines.push({
-          kind: 'people', age: besideAge, text: fill(personBeside.text, birthYear + besideAge),
+          kind: 'people', age: besideAge, text: stripEndPunct(fill(personBeside.text, birthYear + besideAge)) + '，约' + String(Math.floor(birthYear + besideAge)) + '年前后，你刚满' + String(besideAge) + '岁那会儿，' + (['灶边还潮','门闩发涩','袖口沾灰','鞋底带泥','腕上有印','领口灌风','膝头磨暖','耳边风硬'][((state.seed || 0) + besideAge) % 8]) + '。',
           credibility: personBeside.credibility, source: personBeside.source, approx: personBeside.approx, id: personBeside.id
         });
       }
