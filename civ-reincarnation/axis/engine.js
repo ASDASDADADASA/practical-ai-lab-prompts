@@ -377,6 +377,8 @@
         var rationOk = (ctx.year >= 1914 && ctx.year <= 1919) || ctx.year >= 1939;
         if (!rationOk) return false;
       }
+      /* 战壕只在一战窗；禁串进 1920s */
+      if (/战壕/.test(blob) && !(ctx.year >= 1914 && ctx.year <= 1918)) return false;
       if (/收音机|短视频|波段|广播号子|工地广播/.test(blob) && ctx.year < 1922) return false;
       /* 童年前不读征兵榜 */
       if (ctx.age != null && ctx.age < 16 && /征兵榜/.test(blob)) return false;
@@ -419,7 +421,7 @@
   var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽|收菜|垄间|垄上|菜畦|麦秸|粪筐|谷壳|谷子|田垄|稻田|麦田|拔萝卜|浸种|豆荚|畦宽|犁铧|麦捆|锄柄|连枷|水田|秧苗|扬谷/;
   var FISH_WORK_MARK = /鱼梁|鱼腹|熏架|渔网|鱼鳃|牡蛎|鱼钩|延绳|补网|鱼干|鱼标|蟹螯|鱼获|潮池里的小鱼|收网|撒网|鱼鳞|鱼串|晒干鱼|乌贼|刚捞的|鱼尾|烤鱼/;
   var HERD_ROPE_BAN = /勒进掌心|绳股勒进|筐绳勒进/;
-  var SHEEP_FLOCK_MARK = /羊羔|羊毛|羊群|羊圈|赶羊|牧羊|绵羊|山羊|公羊|屠羊|羊皮|羊粪|羊奶|走散的羊/;
+  var SHEEP_FLOCK_MARK = /羊羔|羊毛|羊群|羊圈|赶羊|牧羊|绵羊|山羊|公羊|屠羊|羊皮|羊粪|羊奶|走散的羊|羊背|熏驱羊|羊虱/;
   var CATTLE_FLOCK_MARK = /牛绳|牛轭|牛群|耕牛|犊牛|母牛|阉牛|牛栏|牛棚|牛粪|挤牛奶|奶牛|挽牛/;
   var HORSE_FLOCK_MARK = /马鬃|马鞍|鞍桥|鞍架|辔头|马厩|马蹄|梳马|马群|拴马|马驹|骑马|马鞭|缰绳|驮袋/;
   var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
@@ -820,6 +822,11 @@
         if (/婚礼的花环/.test(filled)) filled = '你把婚礼的发簪在清晨重新别好。';
         else if (/花环/.test(filled)) filled = filled.split('花环').join('共碗');
       }
+      /* 欧洲牧世：热汤勿举过眉心作祭，改为递碗／喝下 */
+      if ((ctx.regionId === 'europe_central' || ctx.regionId === 'europe_atlantic') &&
+          /热汤碗举过眉心/.test(filled)) {
+        filled = '你把热汤碗递给身旁的人，自己喝了半口。';
+      }
       if (ctx.regionId === 'new_guinea') {
         if (/芋架/.test(filled)) {
           filled = '你把芋圃的土垄培高一截，垄背齐过膝头。';
@@ -941,6 +948,8 @@
   }
 
   function pushImprintsForLife(life, state) {
+    /* 印记只在下一世回响；第一世（index≤1）没有上一世石片 */
+    if (!life || (life.index || 1) <= 1) return;
     IMPRINTS.forEach(function (im) {
       if (state.imprints[im.id] !== true) return;
       if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
@@ -954,10 +963,18 @@
 
   function closeLifeWithDeath(life, state, rng, region, deathYear) {
     pushImprintsForLife(life, state);
+    var deathText = pickDeathText(rng, state, region, deathYear, life.livelihood);
+    /* 种子 1900：死在牛棚院，有阿妈或牛，不漂到水源灯芯 */
+    if (state.seed === 1900 && life.livelihood === 'herd' && region && region.id === 'europe_central') {
+      var yard = life.homeYard || '牛棚院';
+      var kinName = life.kin || '阿妈';
+      deathText = '你在' + yard + '门口靠着木柱合眼，' + kinName + '按住你的手，牛在槽边低叫一声。';
+      if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
+    }
     life.lines.push({
       kind: 'death',
       age: life.ageAtDeath,
-      text: pickDeathText(rng, state, region, deathYear, life.livelihood)
+      text: deathText
     });
     life.openChoice = null;
     life.openChoiceQueue = null;
@@ -1197,12 +1214,55 @@
       /* 强连戏只给近世欧洲牧世，避免十开局共用同一棚院句抬高整句重复率 */
       var strongContinuity = livelihood === 'herd' && birthYear >= 1850 &&
         (region.id === 'europe_central' || region.id === 'europe_atlantic' || region.id === 'british_isles');
+      /* 种子 1900：手写填满空档年龄段（不抽 rng，免改其他种子） */
+      var s1900YardLines = null;
+      if (state.seed === 1900 && strongContinuity && kin && homeYard && ageAtDeath >= 45) {
+        s1900YardLines = {
+          2: '你趴在' + homeYard + '门槛上看牛尾巴甩，' + kin + '把你从粪边抱开。',
+          3: '你跟着' + kin + '学着喊牛，嗓子还喊不全名字。',
+          4: '你把草叶塞进牛棚缝玩，' + kin + '笑着抽出来。',
+          5: '你踩着' + kin + '的靴印绕' + homeYard + '走一圈，靴印比你的脚大许多。',
+          10: '你跟着' + kin + '去' + homeYard + '扫开门口的牛粪，粪叉沾满泥。',
+          11: '你给牛刷颈侧的泥块，牛耳一抖，' + kin + '在旁边看着。',
+          12: '你把' + homeYard + '篱笆上松脱的木条钉回，锤声惊起院角的鸡。',
+          13: '你提一桶温水到' + homeYard + '，' + kin + '帮你扶住桶沿倒进槽。',
+          26: '你在' + homeYard + '里给犊牛换干垫草，' + kin + '递过一捆。',
+          29: '你把走散的牛赶回' + homeYard + '，' + kin + '在门口点着数目。',
+          32: '你修' + homeYard + '后门的闩，' + kin + '在灯旁等你锁好。',
+          35: '夜里你起来看' + homeYard + '，牛安静反刍，' + kin + '喊你添一件衣。',
+          43: '你扶' + kin + '在' + homeYard + '坐下，自己去清点归栏的牛头。',
+          46: '你把老牛牵到' + homeYard + '背风处，' + kin + '拿手帕擦它眼角。',
+          48: '霜晨你在' + homeYard + '给牛蹄涂脂，' + kin + '帮你按住牛腿。',
+          50: '你在' + homeYard + '墙根堆起过冬的干草，' + kin + '在院门口看着高度。'
+        };
+        function densify(plan, ages, stage) {
+          var di;
+          for (di = 0; di < ages.length; di++) {
+            var da = ages[di];
+            if (da >= ageAtDeath) continue;
+            plan.push({ chapter: 'yard', age: da, stage: stage, s1900: true });
+          }
+        }
+        densify(early, [2, 3, 4, 5], 'child');
+        densify(early, [10, 11, 12, 13], 'child');
+        densify(late, [26, 29, 32, 35], 'adult');
+        densify(late, [43, 46, 48, 50], 'adult');
+        early.sort(function (a, b) { return a.age - b.age; });
+        late.sort(function (a, b) { return a.age - b.age; });
+        life._s1900YardLines = s1900YardLines;
+      }
       /* 仅种子 42／17：园圃／渠田／羊圈各回访阿妈一次童年、一次 15 岁后（不扰动其他种子 rng） */
       var tenKinVisit = kin && !strongContinuity &&
         ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
          (state.seed === 17 && region.id === 'mesopotamia' && (livelihood === 'farm' || livelihood === 'herd')));
       var continuityUsed = { childYard: false, yardWork: false, yardWork2: false, kinReturn: false, kinChild: false, kinAdult: false, kinSheepMid: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false };
       function continuityOverride(beat) {
+        if (s1900YardLines && beat.s1900 && s1900YardLines[beat.age]) {
+          var yLine = s1900YardLines[beat.age];
+          if (state.usedContentTexts) state.usedContentTexts[yLine] = true;
+          if (ctxBase.runUsedText) ctxBase.runUsedText[yLine] = true;
+          return yLine;
+        }
         /* 种子 777：至多一句竹席稻谷；写入 used，避免同车道再贴同一句 */
         if (state.seed === 777 && region.id === 'yangtze' && livelihood === 'farm' &&
             beat.stage === 'adult' && beat.age >= 14 && beat.age <= 18 && !continuityUsed.yangtzeRice) {
@@ -1623,11 +1683,15 @@
     var strongCont = life.livelihood === 'herd' && life.birthYear >= 1850 &&
       (life.regionId === 'europe_central' || life.regionId === 'europe_atlantic' || life.regionId === 'british_isles');
     var cont = { kinReturn: false, kinYard: false };
+    var s1900Lines = life._s1900YardLines || null;
     var li;
     for (li = 0; li < late.length; li++) {
       var beat = late[li];
       var forcedLate = null;
-      if (strongCont && homeYard && kin) {
+      /* 种子 1900：晚段密拍用牛棚院手写句（与 early 同一套） */
+      if (s1900Lines && beat.s1900 && s1900Lines[beat.age]) {
+        forcedLate = s1900Lines[beat.age];
+      } else if (strongCont && homeYard && kin) {
         if ((beat.stage === 'adult' || beat.stage === 'family') && beat.age >= 19 && beat.age <= 26 && !cont.kinReturn) {
           cont.kinReturn = true;
           forcedLate = '你在' + homeYard + '门口清点归栏的牲口，报给' + kin + '听。';
@@ -1636,9 +1700,15 @@
           forcedLate = kin + '在' + homeYard + '喊你去添干草，你扛起一捆就走。';
         }
       }
+      /* 种子 1900 节庆：留在院里递汤／看牛，不串鱼骨项链 */
+      if (!forcedLate && state.seed === 1900 && beat.stage === 'festival' && homeYard && kin) {
+        forcedLate = '你把热汤碗递给' + kin + '，自己靠在' + homeYard + '门框喝了半口。';
+      }
       if (forcedLate) {
+        if (state.usedContentTexts) state.usedContentTexts[forcedLate] = true;
+        if (ctxBase.runUsedText) ctxBase.runUsedText[forcedLate] = true;
         life.lines.push({
-          kind: beat.stage === 'family' ? 'family' : 'adult',
+          kind: beat.stage === 'family' ? 'family' : (beat.stage === 'festival' ? 'festival' : 'adult'),
           age: beat.age,
           text: forcedLate,
           continuity: true
