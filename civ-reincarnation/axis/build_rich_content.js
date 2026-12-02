@@ -14,8 +14,10 @@ var worldPad = require('./seeds_world_people_pad.js');
 var eraFlavor = require('./seeds_era_flavor.js');
 var hand = require('./seeds_handcrafted.js');
 var handX = require('./seeds_handcraft_extra.js');
+var handCells = require('./seeds_handcraft_cells.js');
+var zoneBanks = require('./seeds_zone_banks.js');
 var expand = require('./expand_phrases.js');
-var mega = require('./expand_mega.js');
+/* mega 降为可选尾随；默认不用，改走手写细胞 */
 
 var FORAGE_LIV = ['forage', 'fish', 'herd', 'garden', 'island'];
 var FARM_LIV = ['farm', 'garden'];
@@ -25,6 +27,8 @@ var FESTIVAL_LEAK_RE = /重阳|端午|春节|元宵|寿面|龙灯|月饼|粽子|
 var CHILD_LEAK_RE = /铁件|铁砧|风箱|车床|工牌|车间|电报|收音机|煤油|马掌|竹筹|火漆|算盘|文书/;
 /* 暖意全局池：去掉旧大陆市井器物，避免极地/非洲/美洲暖句串算盘竹筹 */
 var WARM_LEAK_RE = /算盘|竹筹|火漆|福字|春联|科举|诏书|驰道|衙门|油灯|煤油灯|工牌|车间|账簿|盐引|漕船|驿站/;
+/* 农耕通用池去掉旧大陆市井器物；这些只留在 zone-gated 的 classic */
+var EAST_OBJ_RE = /算盘|竹筹|火漆|福字|春联|科举|诏书|驰道|衙门|工牌|车间/;
 
 function scrub(arr) {
   return (arr || []).filter(function (s) {
@@ -335,41 +339,39 @@ function tagDaily(text, stage, livelihoods, minAge, maxAge, zones) {
 }
 
 function buildPools() {
+  /* expand 只补缺口；mega 不再进入日常主池 */
   var by = expand.buildExtraDailyByLivelihood();
-  /* mega 只作尾随补量，手写种子优先 */
-  var big = mega.buildMegaByLivelihood();
   var extraWarm = expand.unique(
     scrub(hand.warm)
       .concat(scrub(handX.warm))
-      .concat(expand.buildExtraWarm())
       .concat(scrub(stages.warm_extra))
-      .concat(mega.buildMegaWarm().slice(0, 40))
+      .concat(expand.buildExtraWarm().slice(0, 30))
   ).filter(function (t) { return !WARM_LEAK_RE.test(t); });
   var extraInfant = expand.unique(
     scrub(hand.infant)
       .concat(scrub(handX.infant))
-      .concat(expand.buildExtraInfant())
       .concat(scrub(stages.infant))
-      .concat(mega.buildMegaInfant().slice(0, 20))
+      .concat(expand.buildExtraInfant().slice(0, 20))
+      .concat(scrub(eraFlavor.shortLife || []).slice(0, 40))
   );
 
   return {
-    forage: expand.unique(scrub(hand.forage).concat(scrub(handX.forage), scrub(forage.daily_forage), by.forage, scrub(stages.work_wild), big.forage.slice(0, 40))),
-    fish: expand.unique(scrub(hand.fish).concat(scrub(handX.fish), scrub(forage.daily_fish), by.fish, scrub(island.daily_island), big.fish.slice(0, 30))),
-    herd: expand.unique(scrub(hand.herd).concat(scrub(handX.herd), scrub(farm.daily_herd), by.herd, big.herd.slice(0, 30))),
-    garden: expand.unique(scrub(hand.garden).concat(scrub(handX.garden), scrub(farm.daily_garden), by.garden, big.garden.slice(0, 30))),
-    island: expand.unique(scrub(hand.island).concat(scrub(handX.island), scrub(island.daily_island), by.island, big.island.slice(0, 20))),
-    farm: expand.unique(scrub(hand.farm).concat(scrub(handX.farm), scrub(farm.daily_farm), scrub(farm.work), by.farm, scrub(stages.work_settled), big.farm.slice(0, 40))),
-    classic: expand.unique(scrub(hand.classic).concat(scrub(farm.daily_classic), by.classic, big.classic.slice(0, 30))),
-    modern: expand.unique(scrub(hand.modern).concat(scrub(farm.daily_modern), by.modern, big.modern.slice(0, 30))),
+    forage: expand.unique(scrub(hand.forage).concat(scrub(handX.forage), scrub(handCells.forage), scrub(forage.daily_forage), scrub(stages.work_wild), by.forage.slice(0, 40))),
+    fish: expand.unique(scrub(hand.fish).concat(scrub(handX.fish), scrub(handCells.fish), scrub(forage.daily_fish), scrub(island.daily_island), by.fish.slice(0, 30))),
+    herd: expand.unique(scrub(hand.herd).concat(scrub(handX.herd), scrub(handCells.herd), scrub(farm.daily_herd), by.herd.slice(0, 30))),
+    garden: expand.unique(scrub(hand.garden).concat(scrub(handX.garden), scrub(handCells.garden), scrub(farm.daily_garden), by.garden.slice(0, 30))),
+    island: expand.unique(scrub(hand.island).concat(scrub(handX.island), scrub(handCells.island), scrub(island.daily_island), by.island.slice(0, 20))),
+    farm: expand.unique(scrub(hand.farm).concat(scrub(handX.farm), scrub(handCells.farm), scrub(farm.daily_farm), scrub(farm.work), scrub(stages.work_settled), by.farm.slice(0, 40))).filter(function (t) { return !EAST_OBJ_RE.test(t); }),
+    classic: expand.unique(scrub(hand.classic).concat(scrub(handCells.classic), scrub(farm.daily_classic), scrub(farm.work).filter(function (t) { return EAST_OBJ_RE.test(t); }), by.classic.slice(0, 20))),
+    modern: expand.unique(scrub(hand.modern).concat(scrub(handCells.modern), scrub(farm.daily_modern), by.modern.slice(0, 20))).filter(function (t) { return !EAST_OBJ_RE.test(t); }),
     warmWild: expand.unique(scrub(forage.warm_wild).concat(extraWarm)).filter(function (t) { return !WARM_LEAK_RE.test(t); }),
     warmSettled: expand.unique(scrub(farm.warm_settled).concat(extraWarm)).filter(function (t) { return !WARM_LEAK_RE.test(t); }),
     infant: expand.unique(scrub(forage.infant).concat(extraInfant)),
     child: expand.unique(scrub(hand.child).concat(scrub(handX.child), scrub(hand.youth), scrub(forage.child), scrub(stages.child), scrub(stages.youth))).filter(function (t) { return !CHILD_LEAK_RE.test(t); }),
-    old: expand.unique(scrub(hand.old).concat(scrub(handX.old), scrub(forage.old), scrub(stages.old), by.care.slice(40, 120))),
-    illness: expand.unique(scrub(hand.illness).concat(scrub(handX.illness), scrub(forage.illness), scrub(stages.illness), by.care.slice(120, 200))),
-    festival: expand.unique(scrub(hand.festival).concat(scrub(handX.festival), scrub(forage.festival), scrub(stages.festival), by.care.slice(200, 280))).filter(function (t) { return !FESTIVAL_LEAK_RE.test(t); }),
-    family: expand.unique(scrub(hand.family).concat(scrub(handX.family), scrub(farm.family), scrub(stages.family), by.care.slice(280))),
+    old: expand.unique(scrub(hand.old).concat(scrub(handX.old), scrub(forage.old), scrub(stages.old), by.care.slice(40, 100))),
+    illness: expand.unique(scrub(hand.illness).concat(scrub(handX.illness), scrub(forage.illness), scrub(stages.illness), by.care.slice(120, 180))),
+    festival: expand.unique(scrub(hand.festival).concat(scrub(handX.festival), scrub(forage.festival), scrub(stages.festival), by.care.slice(200, 260))).filter(function (t) { return !FESTIVAL_LEAK_RE.test(t); }),
+    family: expand.unique(scrub(hand.family).concat(scrub(handX.family), scrub(farm.family), scrub(stages.family), by.care.slice(280, 340))),
     deathMoment: expand.unique(scrub(eraFlavor.shortLife || [])),
     eraEarly: expand.unique(scrub(eraFlavor.early || [])),
     eraMiddle: expand.unique(scrub(eraFlavor.middle || [])),
@@ -508,46 +510,84 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   });
   var pad = worldPad[sid] || { world: [], people: [] };
   pad.world.forEach(function (item) {
-    if (world.length >= 16) return;
+    if (world.length >= 28) return;
     world.push(ensureZones(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item)));
   });
   pad.people.forEach(function (item) {
-    if (people.length >= 14) return;
+    if (people.length >= 24) return;
     people.push(ensureZones(Object.assign({ id: sid + '_people_' + String(people.length + 1).padStart(2, '0') }, item)));
   });
 
-  /* 门槛补足：每条措辞不同，避免同句复制 */
+  /* 分区厚库注入：每区至少若干条，压掉 global filler */
+  var eraBand = era < 9 ? 'early' : era < 18 ? 'mid' : 'late';
+  var zw = (zoneBanks.world && zoneBanks.world[eraBand]) || {};
+  var zp = (zoneBanks.people && zoneBanks.people[eraBand]) || {};
+  var zoneIds = Object.keys(zw);
+  zoneIds.forEach(function (z) {
+    function countZone(arr) {
+      var n = 0;
+      arr.forEach(function (it) {
+        var zs = (it.when && it.when.zones) || [];
+        if (zs.indexOf(z) >= 0) n++;
+      });
+      return n;
+    }
+    var needW = 4;
+    var haveW = countZone(world);
+    var srcW = zw[z] || [];
+    var wi = 0;
+    while (haveW < needW && wi < srcW.length) {
+      world.push(approx(srcW[wi], seg.label + '年代宽估', '分区社会史常识（非单点年表）', srcW[wi].slice(0, 12), [z]));
+      world[world.length - 1].id = sid + '_world_' + String(world.length).padStart(2, '0');
+      haveW++;
+      wi++;
+    }
+    var needP = 3;
+    var haveP = countZone(people);
+    var srcP = zp[z] || [];
+    var pi = 0;
+    while (haveP < needP && pi < srcP.length) {
+      people.push(personApprox(srcP[pi], seg.label + '年代宽估', '分区无名劳动者传统', [z]));
+      people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
+      haveP++;
+      pi++;
+    }
+  });
+
+  /* 极端缺口才用非 global 的跨区补句；不再灌 global filler */
   var worldFill = [
-    '远距离消息靠脚程与口信，到岸时细节往往已对不上。',
-    '无同期本地文字的地方，人仍在渔猎、耕作或放牧。',
-    '疾病与创伤的结局，很少被写成有钱就能改。',
-    '营地与城邑都要解决饮水、燃料与垃圾出路。',
-    '收成波动会牵动粮价、迁徙与雇工去留（细节因地而异）。',
-    '边地市集上，货物比法令先到达。',
-    '战乱年份里，路比城墙更先坏掉。',
-    '普通人的日子围着季节转，大事件只是偶尔擦边。'
+    { t: '远距离消息靠脚程与口信，到岸时细节往往已对不上。', z: ['steppe', 'near_east', 'africa'] },
+    { t: '无同期本地文字的地方，人仍在渔猎、耕作或放牧。', z: ['americas', 'africa', 'oceania', 'arctic'] },
+    { t: '疾病与创伤的结局，很少被写成有钱就能改。', z: ['global'] },
+    { t: '营地与城邑都要解决饮水、燃料与垃圾出路。', z: ['east_asia', 'near_east', 'europe', 'africa'] },
+    { t: '收成波动会牵动粮价、迁徙与雇工去留（细节因地而异）。', z: ['east_asia', 'europe', 'south_asia', 'americas'] },
+    { t: '边地市集上，货物比法令先到达。', z: ['steppe', 'near_east', 'se_asia', 'africa'] },
+    { t: '战乱年份里，路比城墙更先坏掉。', z: ['east_asia', 'europe', 'near_east'] },
+    { t: '普通人的日子围着季节转，大事件只是偶尔擦边。', z: ['americas', 'oceania', 'arctic', 'africa'] }
   ];
   var peopleFill = [
-    '守夜的人只留下一个称呼，没有姓。',
-    '跑腿送信的人靴底磨穿，却很少进史书。',
-    '会治小伤的人用草药换粮食。',
-    '摆渡人按水位改价，账记在木棍刻痕上。',
-    '学徒把手烫出泡，师傅只教手法。',
-    '市集尾声收摊的人先收盐后收布。',
-    '译员站在两造中间，两边都盯着他的嘴。',
-    '守粮的人夜里不敢睡死。'
+    { t: '守夜的人只留下一个称呼，没有姓。', z: ['americas', 'africa', 'oceania', 'arctic'] },
+    { t: '跑腿送信的人靴底磨穿，却很少进史书。', z: ['east_asia', 'europe', 'near_east', 'steppe'] },
+    { t: '会治小伤的人用草药换粮食。', z: ['americas', 'africa', 'oceania', 'se_asia'] },
+    { t: '摆渡人按水位改价，账记在木棍刻痕上。', z: ['east_asia', 'europe', 'africa', 'se_asia'] },
+    { t: '学徒把手烫出泡，师傅只教手法。', z: ['east_asia', 'near_east', 'europe', 'south_asia'] },
+    { t: '市集尾声收摊的人先收盐后收布。', z: ['africa', 'near_east', 'east_asia', 'south_asia'] },
+    { t: '译员站在两造中间，两边都盯着他的嘴。', z: ['east_asia', 'near_east', 'europe', 'steppe'] },
+    { t: '守粮的人夜里不敢睡死。', z: ['americas', 'africa', 'east_asia', 'europe'] }
   ];
-  var wi = 0;
-  while (world.length < 12 && wi < worldFill.length) {
-    world.push(approx(seg.label + '年间，' + worldFill[wi], '本段年代宽估', '社会史常见机制（非单点年表）', worldFill[wi].slice(0, 12), ['global']));
+  var wfi = 0;
+  while (world.length < 18 && wfi < worldFill.length) {
+    var wf = worldFill[wfi];
+    world.push(approx(seg.label + '年间，' + wf.t, '本段年代宽估', '社会史常见机制（非单点年表）', wf.t.slice(0, 12), wf.z));
     world[world.length - 1].id = sid + '_world_' + String(world.length).padStart(2, '0');
-    wi++;
+    wfi++;
   }
-  var pi = 0;
-  while (people.length < 12 && pi < peopleFill.length) {
-    people.push(personApprox(peopleFill[pi] + '（' + seg.label + '）', '本段年代宽估', '无名劳动者传统', ['global']));
+  var pfi = 0;
+  while (people.length < 16 && pfi < peopleFill.length) {
+    var pf = peopleFill[pfi];
+    people.push(personApprox(pf.t + '（' + seg.label + '）', '本段年代宽估', '无名劳动者传统', pf.z));
     people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
-    pi++;
+    pfi++;
   }
 
   return {

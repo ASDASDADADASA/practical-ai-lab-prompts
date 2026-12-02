@@ -95,11 +95,15 @@ for (var seed = 1; seed <= N; seed++) {
     var livCheck = life.livelihood ? [life.livelihood] : (life.livelihoods || []);
     var isNonFarm = livCheck.length && livCheck.every(function (liv) { return NON_FARM[liv]; });
     if (isNonFarm) {
-      FARM_LEAK.forEach(function (w) {
-        if (blob.indexOf(w) >= 0) {
-          leakHits++;
-          fail('串味「' + w + '」@' + life.regionLabel + ' seed=' + seed);
-        }
+      life.lines.forEach(function (ln) {
+        /* 世界／真人旁白允许时代器物；串味盯日常舞台句 */
+        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'birth' || ln.kind === 'death') return;
+        FARM_LEAK.forEach(function (w) {
+          if (ln.text && ln.text.indexOf(w) >= 0) {
+            leakHits++;
+            fail('串味「' + w + '」@' + life.regionLabel + ' seed=' + seed + ' kind=' + ln.kind);
+          }
+        });
       });
     }
     var zones = life.zones || [];
@@ -227,6 +231,41 @@ else ok('早年长命世能扛场');
 info('区域世界旁白抽样 ok/bad ' + localWorldOk + '/' + localWorldBad);
 if (localWorldBad > localWorldOk * 0.25) fail('世界层区域串味过多 bad=' + localWorldBad);
 else ok('世界层区域本地化可接受');
+
+/* global filler 应几乎不着火：优先分区条目 */
+var gWorld = 0, tWorld = 0, gPeople = 0, tPeople = 0;
+for (var seedG = 1; seedG <= 40; seedG++) {
+  var stG = Eng.createState({ seed: seedG });
+  Eng.runToModern(stG, 500);
+  stG.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    life.lines.forEach(function (ln) {
+      if (ln.kind !== 'world' && ln.kind !== 'people') return;
+      var bag = TL.CONTENT[life.segmentId];
+      if (!bag) return;
+      var pool = bag[ln.kind] || [];
+      var item = null;
+      for (var ii = 0; ii < pool.length; ii++) {
+        if (pool[ii].id === ln.id) { item = pool[ii]; break; }
+      }
+      var zs = (item && item.when && item.when.zones) || [];
+      var isGlobal = !zs.length || zs.indexOf('global') >= 0;
+      if (ln.kind === 'world') {
+        if (isGlobal) gWorld++; else tWorld++;
+      } else {
+        if (isGlobal) gPeople++; else tPeople++;
+      }
+    });
+  });
+}
+var gWorldRate = gWorld + tWorld ? gWorld / (gWorld + tWorld) : 0;
+var gPeopleRate = gPeople + tPeople ? gPeople / (gPeople + tPeople) : 0;
+info('world global filler ' + (100 * gWorldRate).toFixed(1) + '% (' + gWorld + '/' + (gWorld + tWorld) + ')');
+info('people global filler ' + (100 * gPeopleRate).toFixed(1) + '% (' + gPeople + '/' + (gPeople + tPeople) + ')');
+if (gWorldRate > 0.08) fail('world global filler 过高 ' + (100 * gWorldRate).toFixed(1) + '%');
+else ok('world global filler 可接受');
+if (gPeopleRate > 0.12) fail('people global filler 过高 ' + (100 * gPeopleRate).toFixed(1) + '%');
+else ok('people global filler 可接受');
 
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);
