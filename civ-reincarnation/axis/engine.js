@@ -399,7 +399,7 @@
   }
 
   /* 生计×区域串味：日常／暖意／抉择不得把东亚玩具、帆角救漂、田头农具甩到错人生 */
-  var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|算筹|斗笠|窗纸|纳鞋底|竹帘|香椿|公公|棉袄|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道|竹杯|温蜜水|蜜水/;
+  var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|算筹|斗笠|窗纸|纳鞋底|竹帘|香椿|公公|棉袄|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道|竹杯|温蜜水|蜜水|碗筷|碓米|陶枕/;
   var SAIL_ISLAND_MARK = /帆角|信风|救漂葫芦|舷外|环礁|晒鱼|潮退|救漂|出海的人把帆|迎来的信风/;
   var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽|收菜|垄间|垄上|菜畦|麦秸|粪筐|谷壳|谷子|田垄|稻田|麦田|拔萝卜|浸种|豆荚|畦宽|犁铧|麦捆|锄柄|连枷|水田|秧苗|扬谷/;
   var FISH_WORK_MARK = /鱼梁|鱼腹|熏架|渔网|鱼鳃|牡蛎|鱼钩|延绳|补网|鱼干|鱼标|蟹螯|鱼获|潮池里的小鱼|收网|撒网|鱼鳞|鱼串|晒干鱼|乌贼|刚捞的|鱼尾|烤鱼/;
@@ -410,6 +410,14 @@
   var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
   /* 极地禁温带物象：树洞／竹桑蝉／瓜果田园等 */
   var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉|收菜|垄间|菜畦|树洞|干涸的树|竹林|梅雨|蝉鸣|柳树|桃树|杏花|禾苗|藤蔓|竹笛|木勺敲|菜叶|花盆|萝卜|麦田|稻穗|桑叶|葡萄园|竹马|私塾/;
+  var CEREAL_MILL_MARK = /石碾|麸皮|摊晒谷物|晒开谷子|草帚赶开麻雀|细糠落进浅槽/;
+  var TILE_ROOF_MARK = /瓦片|瓦沿|屋脊瓦沟|瓦沟在滴/;
+  var TUBER_GARDEN_IDS = { new_guinea: 1, amazon_basin: 1, andes: 1, pacific_islands: 1, madagascar: 1 };
+  var TILE_ROOF_IDS = {
+    yellow_river: 1, yangtze: 1, sw_china_hills: 1, japan_arch: 1, korea_pen: 1,
+    europe_central: 1, europe_atlantic: 1, british_isles: 1, scandinavia: 1,
+    mesopotamia: 1, levant: 1, anatolia: 1, nile_valley: 1, aegean: 1, iran_plateau: 1
+  };
   var EAST_ZONE = { east_asia: 1, se_asia: 1 };
   var SAIL_ZONE = { pacific: 1, oceania: 1, se_asia: 1 };
   var NON_EAST_ZONE = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1, europe: 1 };
@@ -445,7 +453,19 @@
     }
     /* 呢大衣只给欧洲／高纬；近东禁稻牌竹筒 */
     if (/呢大衣/.test(t) && zs.indexOf('europe') < 0 && zs.indexOf('arctic') < 0) return false;
-    if ((ctx.regionId === 'mesopotamia' || ctx.regionId === 'levant' || ctx.regionId === 'anatolia') && /稻牌|竹筒|竹帘|竹帚|稻田/.test(t)) return false;
+    if ((ctx.regionId === 'mesopotamia' || ctx.regionId === 'levant' || ctx.regionId === 'anatolia') && /稻牌|竹筒|竹帘|竹帚|稻田|碓米/.test(t)) return false;
+    /* 块茎园圃：禁麦麸石碾与谷物晒场 */
+    if (TUBER_GARDEN_IDS[ctx.regionId] && CEREAL_MILL_MARK.test(t)) return false;
+    /* 木薯／芋类不得串进麦作河域 */
+    if (/木薯/.test(t) && !{ amazon_basin: 1, caribbean: 1, west_africa_forest: 1, madagascar: 1 }[ctx.regionId]) return false;
+    if (/芋头|芋苗|甘薯藤/.test(t) && !{ new_guinea: 1, pacific_islands: 1, se_asia_islands: 1, se_asia_mainland: 1, yangtze: 1, sw_china_hills: 1, madagascar: 1, japan_arch: 1 }[ctx.regionId]) return false;
+    /* 瓦片／瓦沟只给有瓦屋檐的定居区 */
+    if (TILE_ROOF_MARK.test(t) && !TILE_ROOF_IDS[ctx.regionId]) return false;
+    /* 渔猎童年禁泥羊；泥鱼给渔岛 */
+    if (/缺耳朵的羊/.test(t) && (liv === 'fish' || liv === 'island')) return false;
+    if (/缺鳍的小鱼/.test(t) && liv !== 'fish' && liv !== 'island') return false;
+    /* 铁屑磨刃不进早期无铁世 */
+    if (/铁屑/.test(t) && ctx.year != null && ctx.year < -800) return false;
     /* 定居牧／农：禁无铺垫的营地盘查与沙地乱画 */
     if ((liv === 'herd' || liv === 'farm' || liv === 'garden') && /营地门口接受盘查|营地门口报上/.test(t)) return false;
     if (liv === 'herd' && zs.indexOf('europe') >= 0 && /沙地上用脚画出|兽径尽头/.test(t)) return false;
@@ -667,7 +687,8 @@
     if (kind === 'daily') {
       displayKind = stage || 'daily';
     }
-    var filled = fillFn(item.text, birthYear + (age || 0));
+    var scene = pickSceneText(item, ctx && ctx.seed);
+    var filled = fillFn(scene || item.text, birthYear + (age || 0));
     if (ctx.runUsedText && filled) ctx.runUsedText[filled] = true;
     var entry = {
       kind: displayKind,
