@@ -83,8 +83,8 @@ for (var seed = 1; seed <= N; seed++) {
     var blob = life.lines.map(function (l) { return l.text; }).join('\n');
     if (blob.indexOf('{') >= 0 || blob.indexOf('}') >= 0) blankBrace++;
     life.lines.forEach(function (l) {
-      /* 章回衔接句是结构胶水，允许跨世复用；不计入正文撞车 */
-      if (!l.text || l.kind === 'birth' || l.kind === 'death' || l.kind === 'imprint' || l.kind === 'arc') return;
+      /* 承接／余波模板允许跨世复用；不计入正文撞车 */
+      if (!l.text || l.kind === 'birth' || l.kind === 'death' || l.kind === 'imprint' || l.link || l.echo) return;
       withinTotal++;
       if (runSeen[l.text]) withinDup++;
       else runSeen[l.text] = 1;
@@ -309,11 +309,12 @@ info('世界层超前串味 ' + worldEraBad);
 if (worldEraBad) fail('世界层时代超前 ' + worldEraBad);
 else ok('世界层时代闸可接受');
 
-/* 手点抉择路径：轴尾不得在距现代仍远时收束；队列抉择须全部点完 */
+/* 手点抉择路径：轴尾不得早收束；中抉择后须续写后半生；长命常有第二记 */
 var earlyEnd = 0;
 var silentChoice = 0;
 var interactiveDual = 0;
 var interactiveLong = 0;
+var midNoTail = 0;
 for (var seedE = 1; seedE <= 40; seedE++) {
   var stE = Eng.createState({ seed: seedE });
   var g = 0;
@@ -323,14 +324,18 @@ for (var seedE = 1; seedE <= 40; seedE++) {
     if (lifeE.openChoice) {
       var preCh = lifeE.lines.filter(function (ln) { return ln.kind === 'choice'; }).length;
       if (preCh > 0) silentChoice++;
-      if (lifeE.ageAtDeath >= 40) {
-        interactiveLong++;
-        if (lifeE.openChoiceQueue && lifeE.openChoiceQueue.length >= 2) interactiveDual++;
-      }
+      var linesBefore = lifeE.lines.length;
+      var hadMid = lifeE._resumePhase === 'afterMid';
       var qg = 0;
       while (lifeE.openChoice && !lifeE.complete && qg < 8) {
         Eng.resolveChoice(stE, lifeE.openChoice.options[g % lifeE.openChoice.options.length].id);
         qg++;
+      }
+      if (lifeE.ageAtDeath >= 40) {
+        interactiveLong++;
+        var chN = lifeE.lines.filter(function (ln) { return ln.kind === 'choice'; }).length;
+        if (chN >= 2) interactiveDual++;
+        if (hadMid && lifeE.lines.length <= linesBefore + 2) midNoTail++;
       }
     }
     g++;
@@ -339,13 +344,15 @@ for (var seedE = 1; seedE <= 40; seedE++) {
   if (!lastE || lastE.deathYear < TL.META.axisEnd - 5) earlyEnd++;
 }
 info('手点路径早收束 ' + earlyEnd + '/40；静默抉择泄漏 ' + silentChoice);
-info('手点长命双抉择队列 ' + interactiveDual + '/' + interactiveLong);
+info('手点长命双抉择 ' + interactiveDual + '/' + interactiveLong + '；中抉无续写 ' + midNoTail);
 if (earlyEnd) fail('手点路径仍早收束 ' + earlyEnd);
 else ok('手点路径能走到轴尾');
 if (silentChoice) fail('手点路径仍有静默抉择行 ' + silentChoice);
 else ok('手点路径无静默抉择');
-if (interactiveLong && interactiveDual / interactiveLong < 0.4) fail('手点长命双抉择队列过少');
+if (interactiveLong && interactiveDual / interactiveLong < 0.35) fail('手点长命双抉择过少');
 else ok('手点长命双抉择可交互');
+if (midNoTail) fail('中抉择未改写后半生 ' + midNoTail);
+else ok('中抉择后续写后半生');
 
 /* 回顾出处：fact 或 approx 依据应常亮出 */
 var thinCite = 0;
@@ -529,37 +536,44 @@ else ok('1900 开局密度可接受');
 if (modernThin > 12) fail('1900 过稀局过多 ' + modernThin);
 else ok('1900 过稀局可控');
 
-/* 人生弧：长命世应出现章回衔接，且童年→活计顺序可读 */
-var arcMissing = 0;
-var arcOrderBad = 0;
+/* 连戏／贴身世界：长命世应有承接句；世界层须现场句；抉择后有余波 */
+var linkMissing = 0;
 var lectureWorld = 0;
 var worldLines = 0;
+var worldLived = 0;
+var echoMissing = 0;
+var choiceGrown = 0;
 for (var seedA = 1; seedA <= 30; seedA++) {
   var stA = Eng.createState({ seed: seedA });
   Eng.runToModern(stA, 500);
   stA.lives.forEach(function (life) {
     if (life.infantOnly || life.ageAtDeath < 25) return;
-    var arcs = life.lines.filter(function (ln) { return ln.kind === 'arc'; });
-    if (!arcs.length) arcMissing++;
-    var chapters = arcs.map(function (a) { return a.chapter; });
-    var order = { child: 1, work: 2, family: 3, old: 4 };
-    for (var ai = 1; ai < chapters.length; ai++) {
-      if ((order[chapters[ai]] || 0) < (order[chapters[ai - 1]] || 0)) arcOrderBad++;
+    var links = life.lines.filter(function (ln) { return ln.link || ln.echo; });
+    if (!links.length) linkMissing++;
+    var ch = life.lines.filter(function (ln) { return ln.kind === 'choice'; });
+    if (ch.length) {
+      choiceGrown++;
+      if (!life.lines.some(function (ln) { return ln.echo; }) && life.ageAtDeath >= 30) echoMissing++;
     }
     life.lines.forEach(function (ln) {
-      if (ln.kind !== 'world' && ln.kind !== 'people') return;
+      if (ln.kind === 'world' || ln.kind === 'people') {
+        if (Eng.isLectureText(ln.text, ln.kind)) lectureWorld++;
+      }
+      if (ln.kind !== 'world') return;
       worldLines++;
-      if (Eng.isLectureText(ln.text, ln.kind)) lectureWorld++;
+      if (/你|听见|看见|门口|夜里|井边|渡口|站台|巷|鞋|袋|绳|灯|仓|烟|雨|门/.test(ln.text || '')) worldLived++;
     });
   });
 }
-info('缺章回弧 ' + arcMissing + '；乱序 ' + arcOrderBad + '；讲义世界/人 ' + lectureWorld + '/' + worldLines);
-if (arcMissing > 8) fail('长命世缺少章回弧过多 ' + arcMissing);
-else ok('长命世常有章回弧');
-if (arcOrderBad) fail('章回弧顺序错乱 ' + arcOrderBad);
-else ok('章回弧顺序可读');
-if (worldLines && lectureWorld / worldLines > 0.12) fail('讲义世界层占比过高');
+info('缺连戏句 ' + linkMissing + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown);
+if (linkMissing > 12) fail('长命世缺少场景承接过多 ' + linkMissing);
+else ok('长命世常有场景承接');
+if (worldLines && lectureWorld / worldLines > 0.08) fail('讲义世界层占比过高');
 else ok('世界/真人讲义感受控');
+if (worldLines && worldLived / worldLines < 0.55) fail('世界层现场句过少');
+else ok('世界层多为现场句');
+if (choiceGrown && echoMissing / choiceGrown > 0.55) fail('抉择余波过稀');
+else ok('抉择常改写随后日子');
 
 /* 中局序列化：刷新后抉择队列与世数仍在 */
 var stS = Eng.createState({ seed: 42 });

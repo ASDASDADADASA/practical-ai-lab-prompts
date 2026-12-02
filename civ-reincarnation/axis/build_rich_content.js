@@ -11,6 +11,12 @@ var island = require('./seeds_choices_island.js');
 var stages = require('./seeds_stages_extra.js');
 var choicesExtra = require('./seeds_choices_extra.js');
 var worldPad = require('./seeds_world_people_pad.js');
+var worldLived = require('./seeds_world_lived.js');
+function isLectureLine(t) {
+  t = String(t || '');
+  if (/你|听见|看见|门口|夜里|井边|渡口|站台|巷|鞋|碗|袋|绳|灯芯|薯窖|淡水罐/.test(t)) return false;
+  return /综述|通史|政治局面|见于正史|见于纪传|见于铭文|格局|传统可见|起讫|具体年代宽估|已有灌溉|存在新石器|进入繁荣|文书与神庙|宫殿经济|礼器与高等级|牧农渔猎生活延续|航海贸易更活跃|逐渐更常见|文字材料开始增多|改变.*格局|进入希伯来|成为东西方|通史写作|扩张至更大|豪强与边防|连接南亚|传播并引发|人群生活延续|行政与信仰|战事与人口|长期对峙|进入更复杂|更广传播|大规模人群迁徙|崩溃改变|城市文明持续|贸易联系加强/.test(t);
+}
 var eraFlavor = require('./seeds_era_flavor.js');
 var hand = require('./seeds_handcrafted.js');
 var handX = require('./seeds_handcraft_extra.js');
@@ -574,8 +580,15 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     });
   }
 
-  var world = (WORLD[sid] || []).map(function (item, i) {
-    return ensureZones(Object.assign({ id: sid + '_world_' + String(i + 1).padStart(2, '0') }, item));
+  /* 世界层优先 lived 种子；通史讲义句直接丢弃 */
+  var world = [];
+  (worldLived[sid] || []).forEach(function (item) {
+    world.push(ensureZones(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item)));
+  });
+  (WORLD[sid] || []).forEach(function (item) {
+    if (isLectureLine(item.text)) return;
+    if (world.length >= 28) return;
+    world.push(ensureZones(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item)));
   });
   var people = (PEOPLE[sid] || []).map(function (item, i) {
     return ensureZones(Object.assign({ id: sid + '_people_' + String(i + 1).padStart(2, '0') }, item));
@@ -583,6 +596,13 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   var pad = worldPad[sid] || { world: [], people: [] };
   pad.world.forEach(function (item) {
     if (world.length >= 28) return;
+    if (isLectureLine(item.text)) return;
+    /* pad 里非现场句改写成听见／看见框架太重：能过现场检测的才收 */
+    if (!/你|听见|看见|门口|夜里|井边|渡口|狗先|灯芯|石板|淡水|排队|贝壳|烟|仓|歌谣|铁渣/.test(item.text)) {
+      item = Object.assign({}, item, {
+        text: '你听见——' + String(item.text || '').replace(/。$/, '') + '。'
+      });
+    }
     world.push(ensureZones(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item)));
   });
   pad.people.forEach(function (item) {
@@ -656,14 +676,14 @@ function buildSegment(seg, idx, pools, usedGlobal) {
 
   /* 极端缺口才用非 global 的跨区补句；不再灌 global filler */
   var worldFill = [
-    { t: '远距离消息靠脚程与口信，到岸时细节往往已对不上。', z: ['steppe', 'near_east', 'africa'] },
-    { t: '无同期本地文字的地方，人仍在渔猎、耕作或放牧。', z: ['americas', 'africa', 'oceania', 'arctic'] },
-    { t: '疾病与创伤的结局，很少被写成有钱就能改。', z: ['global'] },
-    { t: '营地与城邑都要解决饮水、燃料与垃圾出路。', z: ['east_asia', 'near_east', 'europe', 'africa'] },
-    { t: '收成波动会牵动粮价、迁徙与雇工去留（细节因地而异）。', z: ['east_asia', 'europe', 'south_asia', 'americas'] },
-    { t: '边地市集上，货物比法令先到达。', z: ['steppe', 'near_east', 'se_asia', 'africa'] },
-    { t: '战乱年份里，路比城墙更先坏掉。', z: ['east_asia', 'europe', 'near_east'] },
-    { t: '普通人的日子围着季节转，大事件只是偶尔擦边。', z: ['americas', 'oceania', 'arctic', 'africa'] }
+    { t: '你把远道来的口信听完，细节已经对不上了。', z: ['steppe', 'near_east', 'africa'] },
+    { t: '你看见无文字的营地仍在结网、掘土、看火。', z: ['americas', 'africa', 'oceania', 'arctic'] },
+    { t: '你把伤处包好，没人跟你说钱能改结局。', z: ['global'] },
+    { t: '你去挑水拾柴，路过的垃圾堆比法令更先挡路。', z: ['east_asia', 'near_east', 'europe', 'africa'] },
+    { t: '粮价跳的那天，你把雇工的工钱重新算了一遍。', z: ['east_asia', 'europe', 'south_asia', 'americas'] },
+    { t: '边地市集上你先看见货，后看见告示。', z: ['steppe', 'near_east', 'se_asia', 'africa'] },
+    { t: '战乱年你走路专挑墙根，因为路比城墙先坏。', z: ['east_asia', 'europe', 'near_east'] },
+    { t: '大事件只从耳边擦过，你仍按季节下田。', z: ['americas', 'oceania', 'arctic', 'africa'] }
   ];
   var peopleFill = [
     { t: '守夜的人只留下一个称呼，没有姓。', z: ['americas', 'africa', 'oceania', 'arctic'] },

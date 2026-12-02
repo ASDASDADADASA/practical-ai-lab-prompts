@@ -89,8 +89,13 @@
     .lines li { padding: 0.45rem 0; line-height: 1.8; border-bottom: 1px dashed #e6dece; opacity: 0; transform: translateY(6px); transition: opacity 280ms ease, transform 280ms ease; }
     .lines li.show { opacity: 1; transform: none; }
     .lines li:last-child { border-bottom: 0; }
-    .lines li.arc-line { border-bottom: 0; padding-top: 0.85rem; color: var(--accent); font-style: italic; }
-    .lines li.arc-line .tag { display: none; }
+    .lines li.link-line { color: var(--muted); }
+    .interlude {
+      margin: 0.85rem 0 1.1rem; padding: 0.85rem 0; color: var(--muted);
+      font-style: italic; border-top: 1px dashed var(--line); line-height: 1.7;
+      opacity: 0; transition: opacity 400ms ease;
+    }
+    .interlude.show { opacity: 1; }
     .tag { display: inline-block; font-size: 0.75rem; color: var(--accent); margin-right: 0.35rem; }
     .age { font-size: 0.75rem; color: var(--muted); margin-right: 0.35rem; }
     .dwell-skip {
@@ -324,13 +329,13 @@
       function lineNode(ln, opts) {
         opts = opts || {};
         var li = document.createElement('li');
-        if (ln.kind === 'arc') li.className = 'arc-line';
+        if (ln.link || ln.echo) li.classList.add('link-line');
         var label = {
           birth: '生', childhood: '幼', child: '幼', infant: '幼', daily: '常', adult: '常',
           family: '家', festival: '节', illness: '疾', old: '老', warm: '暖',
-          world: '世', people: '人', choice: '抉', death: '终', imprint: '印', arc: '章'
+          world: '世', people: '人', choice: '抉', death: '终', imprint: '印'
         }[ln.kind] || '';
-        var age = (ln.age != null && ln.kind !== 'birth' && ln.kind !== 'arc')
+        var age = (ln.age != null && ln.kind !== 'birth')
           ? ('<span class="age">' + ln.age + '岁</span>') : '';
         li.innerHTML = (label ? '<span class="tag">[' + label + ']</span>' : '') + age + escapeHtml(ln.text);
         if (ln.kind === 'choice' && ln.prompt) {
@@ -349,10 +354,24 @@
       }
 
       function dwellDelayFor(ln) {
-        if (ln.kind === 'arc') return 720;
-        if (ln.kind === 'warm' || ln.kind === 'world' || ln.kind === 'people') return 560;
-        if (ln.kind === 'choice' || ln.kind === 'death') return 480;
-        return 380;
+        if (ln.link || ln.echo) return 640;
+        if (ln.kind === 'warm' || ln.kind === 'world' || ln.kind === 'people') return 620;
+        if (ln.kind === 'choice' || ln.kind === 'death') return 520;
+        return 420;
+      }
+
+      async function betweenLifeDwell(life) {
+        if (!life || life.infantOnly) return;
+        var el = document.createElement('p');
+        el.className = 'interlude';
+        var pool = (Eng.TEMPLATES && Eng.TEMPLATES.interlude) || [
+          '这一世散了。风停了一会儿。'
+        ];
+        el.textContent = pool[Math.floor(Math.random() * pool.length)];
+        $('lives').appendChild(el);
+        await sleep(30);
+        el.classList.add('show');
+        await sleep(1600 + Math.min(1200, (life.lines.length || 0) * 35));
       }
 
       function renderLifeShell(life) {
@@ -448,7 +467,7 @@
           var b = document.createElement('button');
           b.type = 'button';
           b.textContent = opt.text;
-          b.onclick = function () {
+          b.onclick = async function () {
             Eng.resolveChoice(state, opt.id);
             saveProgress();
             refreshLifeCard(life);
@@ -458,6 +477,7 @@
               return;
             }
             $('choice-modal').classList.remove('show');
+            await betweenLifeDwell(life);
             busy = false;
             setEnded(state.ended);
             if (state.ended) showRecap();
@@ -509,6 +529,7 @@
             showChoice(life);
             return;
           }
+          await betweenLifeDwell(life);
         }
         busy = false;
         setEnded(state.ended);
