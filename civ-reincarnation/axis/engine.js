@@ -809,8 +809,23 @@
         if (/婚礼的花环/.test(filled)) filled = '你把婚礼的发簪在清晨重新别好。';
         else if (/花环/.test(filled)) filled = filled.split('花环').join('共碗');
       }
-      if (ctx.regionId === 'new_guinea' && /芋架/.test(filled)) {
-        filled = '你把芋圃的土垄培高一截，垄背齐过膝头。';
+      if (ctx.regionId === 'new_guinea') {
+        if (/芋架/.test(filled)) {
+          filled = '你把芋圃的土垄培高一截，垄背齐过膝头。';
+        }
+        /* 高地早期：无金属锯子；无衣裤／脱鞋 */
+        if (/锯子锯掉|用锯子/.test(filled)) {
+          filled = '你用石锛砍掉枯死的主枝。';
+        } else if (/锯子/.test(filled)) {
+          filled = filled.split('锯子').join('石锛');
+        }
+        if (/衣裤/.test(filled)) filled = filled.split('衣裤').join('草裙');
+        if (/下裳/.test(filled)) filled = filled.split('下裳').join('草裙');
+        if (/脱鞋/.test(filled)) filled = filled.split('脱鞋').join('抬脚');
+      }
+      /* 两河牧羊：禁欧洲牛棚院清点套句 */
+      if (ctx.regionId === 'mesopotamia' && /棚院门口清点归栏|清点归栏的牲口，报给/.test(filled)) {
+        filled = '你把走散的羊羔赶回母羊身侧，羊毛擦过腕上的绳。';
       }
       /* 长江禁芋片／叶席亮场；勿改写成竹席稻谷（会与种子 777 保留句撞车） */
       if (ctx.regionId === 'yangtze' && /芋片|叶席/.test(filled)) {
@@ -842,6 +857,11 @@
     var consequence = fill(opt.consequence, birthYear + chAge);
     var optText = stripEndPunct(fill(opt.text, birthYear + chAge));
     var prompt = scrubChoicePrompt(promptText || (choice && choice.text ? fill(choice.text, birthYear + chAge) : ''));
+    /* 新几内亚高地：无衣裤／鞋；湿的是草裙或光腿 */
+    if (region && region.id === 'new_guinea') {
+      consequence = String(consequence || '').split('衣裤').join('草裙').split('下裳').join('草裙').split('脱鞋').join('抬脚');
+      optText = String(optText || '').split('衣裤').join('草裙').split('下裳').join('草裙').split('脱鞋').join('抬脚');
+    }
     var choiceLine = optText + '，' + stripEndPunct(consequence) + '。';
     life.lines.push({
       kind: 'choice',
@@ -1159,7 +1179,7 @@
       var tenKinVisit = kin && !strongContinuity &&
         ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
          (state.seed === 17 && region.id === 'mesopotamia' && (livelihood === 'farm' || livelihood === 'herd')));
-      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false };
+      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false, kinSheepMid: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false };
       function continuityOverride(beat) {
         /* 种子 777：至多一句竹席稻谷；写入 used，避免同车道再贴同一句 */
         if (state.seed === 777 && region.id === 'yangtze' && livelihood === 'farm' &&
@@ -1235,6 +1255,12 @@
               return '你跟着' + kin + '去羊圈数归栏的羊，羊毛擦过你的手背。';
             }
             return '你跟着' + kin + '去渠边看水闸，渠泥沾上你的脚踝。';
+          }
+          /* 种子 17：15 岁另给赶羊羔句，勿复用童年清点／欧洲棚院套句 */
+          if (livelihood === 'herd' && region.id === 'mesopotamia' &&
+              beat.stage === 'adult' && beat.age >= 14 && beat.age <= 15 && !continuityUsed.kinSheepMid) {
+            continuityUsed.kinSheepMid = true;
+            return '你把走散的羊羔赶回母羊身侧，' + kin + '在羊圈篱边看着。';
           }
           if (beat.stage === 'adult' && beat.age > 15 && beat.age <= 24 && !continuityUsed.kinAdult) {
             continuityUsed.kinAdult = true;

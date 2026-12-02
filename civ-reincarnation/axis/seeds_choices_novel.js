@@ -4096,7 +4096,7 @@ module.exports={choices:[
       {
         "id": "a",
         "text": "你涉水去捞",
-        "consequence": "捞回了，衣裤全湿",
+        "consequence": "捞回了，下裳湿透",
         "tags": [
           "cx_18rxqto"
         ]
