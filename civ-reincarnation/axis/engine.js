@@ -371,8 +371,12 @@
       var blob = item.text;
       if (item.variants && item.variants.length) blob += '\n' + item.variants.join('\n');
       if (/防空警报/.test(blob) && ctx.year < 1937) return false;
-      if (/配给票|防空壕|防空洞|空袭|前线来信|征兵榜/.test(blob) && ctx.year < 1914) return false;
-      if (/配给票/.test(blob) && ctx.year < 1916) return false;
+      if (/防空壕|防空洞|空袭|前线来信|征兵榜/.test(blob) && ctx.year < 1914) return false;
+      /* 配给票：一战／二战配给窗；禁两次大战之间的 1920s（如 1928） */
+      if (/配给票/.test(blob)) {
+        var rationOk = (ctx.year >= 1914 && ctx.year <= 1919) || ctx.year >= 1939;
+        if (!rationOk) return false;
+      }
       if (/收音机|短视频|波段|广播号子|工地广播/.test(blob) && ctx.year < 1922) return false;
       /* 童年前不读征兵榜 */
       if (ctx.age != null && ctx.age < 16 && /征兵榜/.test(blob)) return false;
@@ -446,10 +450,10 @@
     var farmOk = liv === 'farm' || liv === 'garden';
     var huntOk = liv === 'forage' || liv === 'hunt' || liv === 'herd';
     var wildLiv = liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt';
-    /* 牧人生计：禁渔作／田作器物、勒进掌心、崖壁踏脚（非两河牧作） */
+    /* 牧人生计：禁渔作／田作器物、勒进掌心、崖壁踏脚、驾筏离院（非两河牧作） */
     if (liv === 'herd') {
       if (FISH_WORK_MARK.test(t) || FARM_FIELD_MARK.test(t) || HERD_ROPE_BAN.test(t)) return false;
-      if (/崖壁上凿出|踏脚浅窝/.test(t)) return false;
+      if (/崖壁上凿出|踏脚浅窝|驾筏|篙尖/.test(t)) return false;
       /* 同一世只守一种畜：牛／羊／马，不串行 */
       if (ctx.herdFlock === 'cattle' && (SHEEP_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t))) return false;
       if (ctx.herdFlock === 'sheep' && (CATTLE_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t) || /牛车|牛鼻|牛轭|牛棚/.test(t))) return false;

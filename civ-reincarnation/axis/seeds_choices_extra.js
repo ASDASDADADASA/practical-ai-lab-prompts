@@ -3330,7 +3330,10 @@ module.exports = {
         {
           "id": "a",
           "text": "你组织人挖深塘心",
-          "consequence": "挖出一点渗水，够救急"
+          "consequence": "挖出一点渗水，够救急",
+          "tags": [
+            "dig_pond"
+          ]
         },
         {
           "id": "b",
