@@ -976,10 +976,10 @@
       deathText = '你在' + yard + '门口靠着木柱合眼，' + kinName + '按住你的手，牛在槽边低叫一声。';
       if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
     }
-    /* 种子 42：死在芋园篱边，有阿妈 */
+    /* 种子 42：死在地灶边，有阿妈与网袋，不抄牛棚院靠柱合眼 */
     if (state.seed === 42 && region && region.id === 'new_guinea') {
       var kin42 = life.kin || '阿妈';
-      deathText = '你靠着芋圃篱桩合眼，' + kin42 + '按住你的手背，垄土还温着。';
+      deathText = '你在地灶余温边坐下合眼，烟还绕着露兜叶，' + kin42 + '把空网袋垫到你膝下。';
       if (state.usedContentTexts) state.usedContentTexts[deathText] = true;
     }
     life.lines.push({
@@ -1276,26 +1276,26 @@
         late.sort(function (a, b) { return a.age - b.age; });
         life._s1900YardLines = s1900YardLines;
       }
-      /* 种子 42：高地园圃密拍，芋／阿妈，禁空五年 */
+      /* 种子 42：高地园圃密拍——掘棍／地灶／露兜／甘蔗篱／山脊雨／网袋；不抄牛棚院骨架 */
       var s42GardenLines = null;
       if (state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden' && kin && ageAtDeath >= 45) {
         s42GardenLines = {
-          2: '你趴在芋垄边看泥里的蚯蚓，' + kin + '把你抱到干叶上。',
-          3: '你跟着' + kin + '学着叫芋苗，舌尖还绕不清音。',
-          4: '你把芋叶当帽扣在头上，' + kin + '笑着摘下来。',
-          5: '你踩着' + kin + '的脚印绕园篱走，脚印里还留着块茎泥。',
-          10: '你把芋叶上的虫捏进泥里，' + kin + '点头说留作肥。',
-          11: '你给芋苗根际培一圈松土，' + kin + '在垄头看着。',
-          12: '你把园篱上松脱的藤条缠回，' + kin + '递过一段新藤。',
-          13: '你提半瓢水到芋垄，' + kin + '帮你扶稳瓢沿。',
-          22: '你把新掘的芋块按大小分开，' + kin + '在叶垫边点数。',
-          26: '你在园角挖浅坑埋厨余，' + kin + '用脚轻轻踏实。',
-          30: '你修芋圃水沟的缺口，泥浆糊到腕上，' + kin + '递来阔叶擦。',
-          34: '夜里你起来看芋垄，露水深，' + kin + '喊你披上树皮衣。',
-          44: '你扶' + kin + '在园篱坐下，自己去培高一截土垄。',
+          2: '你把露兜叶上的水珠拨进壳里，' + kin + '说脏的别喝。',
+          3: '你学着收紧网袋口，' + kin + '的手指比你快一截。',
+          4: '你把掘棍当杖拄着走，' + kin + '夺回去插进垄土。',
+          5: '山脊雨砸下来，你钻进露兜叶棚，' + kin + '把湿发拧干。',
+          10: '你跟着' + kin + '把芋块埋进地灶热灰，盖上阔叶。',
+          11: '你用掘棍撬开板结的垄背，泥块翻出白根。',
+          12: '你把倒伏的藤重新编进甘蔗篱桩缝，' + kin + '递来一段新藤。',
+          13: '你把网袋装满嫩芋叶，' + kin + '帮你把背带绕上肩。',
+          22: '你把掘出的芋按大小分进两个网袋，' + kin + '点数袋口绳结。',
+          26: '雨打山脊，你把甘蔗篱缺口堵上，免得猪钻进芋垄。',
+          30: '你在地灶旁添一捆露兜叶，烟贴着坡面散开，' + kin + '在上风处看着。',
+          34: '半夜山脊起风，你去看地灶余火，' + kin + '喊你别赤脚踩灰。',
+          44: '你把' + kin + '采回的露兜果摊在叶席上，自己削开硬壳。',
           47: '你把最大的芋留给' + kin + '，自己留下两个小的。',
-          50: '你在园边堆起过冬的干叶，' + kin + '在篱门口看着高度。',
-          52: '你清点窖里的芋块，报给' + kin + '听，少了两块也不争。'
+          50: '你把芋窖口的甘蔗篱压实，雨从山脊斜刮过来，' + kin + '在棚下喊你快进来。',
+          52: '你把网袋里最后几块芋倒进窖，' + kin + '在旁记数，少了两块也不争。'
         };
         function densify42(plan, ages, stage) {
           var dj;
@@ -1866,25 +1866,32 @@
       life.lines.push({ kind: 'warm', age: warmAge, text: warmTxt, id: warm.id });
     }
     var besideAge = warmAge;
-    var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
-    if (world && !isLectureText(world.text, 'world')) {
-      var wTxt = fill(pickSceneText(world, state.seed, state.usedContentTexts), birthYear + besideAge);
-      if (state.usedContentTexts) state.usedContentTexts[wTxt] = true;
-      life.lines.push({
-        kind: 'world', age: besideAge, text: wTxt,
-        credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
-      });
+    /* 种子 42：世界句钉死可听懂的歌谣句，禁「词外人听不懂」残片 */
+    if (state.seed === 42 && life.regionId === 'new_guinea') {
+      var song42 = '村里有人唱起一支歌，外人听着跟不上拍子，你却跟着哼完。';
+      if (state.usedContentTexts) state.usedContentTexts[song42] = true;
+      life.lines.push({ kind: 'world', age: besideAge, text: song42 });
     } else {
-      /* 无分区世界句则跳过；禁止泛门口／渡口 worldBeside 回退 */
-      var personBeside = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
-      if (personBeside && !isLectureText(personBeside.text, 'people')) {
-        var pbTxt = fill(pickSceneText(personBeside, state.seed, state.usedContentTexts), birthYear + besideAge);
-        if (!(state.usedContentTexts && state.usedContentTexts[pbTxt])) {
-          if (state.usedContentTexts) state.usedContentTexts[pbTxt] = true;
-          life.lines.push({
-            kind: 'people', age: besideAge, text: pbTxt,
-            credibility: personBeside.credibility, source: personBeside.source, approx: personBeside.approx, id: personBeside.id
-          });
+      var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
+      if (world && !isLectureText(world.text, 'world')) {
+        var wTxt = fill(pickSceneText(world, state.seed, state.usedContentTexts), birthYear + besideAge);
+        if (state.usedContentTexts) state.usedContentTexts[wTxt] = true;
+        life.lines.push({
+          kind: 'world', age: besideAge, text: wTxt,
+          credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
+        });
+      } else {
+        /* 无分区世界句则跳过；禁止泛门口／渡口 worldBeside 回退 */
+        var personBeside = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
+        if (personBeside && !isLectureText(personBeside.text, 'people')) {
+          var pbTxt = fill(pickSceneText(personBeside, state.seed, state.usedContentTexts), birthYear + besideAge);
+          if (!(state.usedContentTexts && state.usedContentTexts[pbTxt])) {
+            if (state.usedContentTexts) state.usedContentTexts[pbTxt] = true;
+            life.lines.push({
+              kind: 'people', age: besideAge, text: pbTxt,
+              credibility: personBeside.credibility, source: personBeside.source, approx: personBeside.approx, id: personBeside.id
+            });
+          }
         }
       }
     }
