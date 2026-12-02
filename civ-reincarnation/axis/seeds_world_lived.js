@@ -185,7 +185,7 @@ var LIVED = {
     L('防空警报撕开夜里，你摸黑找掩体台阶。', ['europe', 'east_asia'], '摸台阶'),
     L('配给票磨破角，你用线缝好再出门。', ['europe', 'east_asia'], '缝票角'),
     L('前线来信字迹抖，你对着灯认了三遍。', ['europe', 'east_asia', 'americas'], '认信'),
-    L('征兵榜贴出同村三个名，你把农具握紧又松开。', ['europe', 'east_asia', 'africa'], '握松开'),
+    L('征兵榜贴出同村三个名，你把牧杖握紧又松开。', ['europe', 'east_asia', 'africa'], '握松开'),
     L('收音机里的胜利声和哭声叠在一起，你关小音量。', ['europe', 'americas', 'east_asia'], '关小音')
   ]),
   s24: seg([

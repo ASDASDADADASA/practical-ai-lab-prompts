@@ -346,6 +346,7 @@
       if (/防空警报/.test(blob) && ctx.year < 1937) return false;
       if (/配给票|防空壕|防空洞|空袭|前线来信/.test(blob) && ctx.year < 1914) return false;
       if (/配给票/.test(blob) && ctx.year < 1916) return false;
+      if (/收音机|短视频|波段|广播号子|工地广播/.test(blob) && ctx.year < 1922) return false;
     }
     if (era >= 18 && PRIMITIVE_MARK.test(item.text)) return false;
     if (era >= 22 && /撬下薄石片|薄石片|石片削尖/.test(item.text)) return false;
@@ -382,7 +383,9 @@
   /* 生计×区域串味：日常／暖意／抉择不得把东亚玩具、帆角救漂、田头农具甩到错人生 */
   var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道|竹杯|温蜜水|蜜水/;
   var SAIL_ISLAND_MARK = /帆角|信风|救漂葫芦|舷外|环礁|晒鱼|潮退|救漂|出海的人把帆|迎来的信风/;
-  var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽|收菜|垄间|垄上|菜畦|麦秸|粪筐|谷壳|谷子|田垄|稻田|麦田|拔萝卜|浸种|豆荚|畦宽|犁铧/;
+  var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽|收菜|垄间|垄上|菜畦|麦秸|粪筐|谷壳|谷子|田垄|稻田|麦田|拔萝卜|浸种|豆荚|畦宽|犁铧|麦捆|锄柄|连枷|水田|秧苗|扬谷/;
+  var FISH_WORK_MARK = /鱼梁|鱼腹|熏架|渔网|鱼鳃|牡蛎|鱼钩|延绳|补网|鱼干|鱼标|蟹螯|鱼获|潮池里的小鱼|收网|撒网|鱼鳞/;
+  var HERD_ROPE_BAN = /勒进掌心|绳股勒进|筐绳勒进/;
   var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
   /* 极地禁温带物象：树洞／竹桑蝉／瓜果田园等 */
   var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉|收菜|垄间|菜畦|树洞|干涸的树|竹林|梅雨|蝉鸣|柳树|桃树|杏花|禾苗|藤蔓|竹笛|木勺敲|菜叶|花盆|萝卜|麦田|稻穗|桑叶|葡萄园|竹马|私塾/;
@@ -399,7 +402,15 @@
     var hasEast = zs.some(function (z) { return EAST_ZONE[z]; });
     var allNonEast = zs.length && zs.every(function (z) { return NON_EAST_ZONE[z]; });
     var arctic = zs.indexOf('arctic') >= 0 || ctx.regionId === 'arctic_coast';
-    /* 真人／世界：仍禁共享 ——后缀碎屑与极地温带串味 */
+    var sailOk = liv === 'island' || liv === 'fish';
+    var farmOk = liv === 'farm' || liv === 'garden';
+    var huntOk = liv === 'forage' || liv === 'hunt' || liv === 'herd';
+    var wildLiv = liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt';
+    /* 牧人生计：禁渔作／田作器物与勒进掌心 */
+    if (liv === 'herd') {
+      if (FISH_WORK_MARK.test(t) || FARM_FIELD_MARK.test(t) || HERD_ROPE_BAN.test(t)) return false;
+    }
+    /* 真人／世界：仍禁共享 ——后缀碎屑与极地温带串味；世界句也要贴生计 */
     if (kind === 'world' || kind === 'people') {
       if (/——你肩头的布还潮着|——腕上被绳勒出一道浅印|——掌心还留着对方袖口的潮气|——下一班的人已经站到你背后/.test(t)) {
         return false;
@@ -407,15 +418,12 @@
       if (kind === 'people' && arctic && (TEMPERATE_MARK.test(t) || FARM_FIELD_MARK.test(t) || /纱丽|稻田|蕉叶|梯田|站台|车站/.test(t))) {
         return false;
       }
+      if (liv === 'herd' && (FISH_WORK_MARK.test(t) || FARM_FIELD_MARK.test(t) || HERD_ROPE_BAN.test(t) || /锄柄|农具握紧|农具靠墙|农具拖出/.test(t))) return false;
       if (kind === 'people') return true;
+      if (liv === 'fish' && FARM_FIELD_MARK.test(t) && !FISH_WORK_MARK.test(t)) return false;
       return true;
     }
     /* 帆航句只给岛礁／渔猎生计，避免高地园圃人生「把帆角转向信风」 */
-    var sailOk = liv === 'island' || liv === 'fish';
-    var farmOk = liv === 'farm' || liv === 'garden';
-    var huntOk = liv === 'forage' || liv === 'hunt' || liv === 'herd';
-    var wildLiv = liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt';
-
     if (EAST_SETTLED_MARK.test(t)) {
       if (allNonEast) return false;
       if (!hasEast && zs.indexOf('global') < 0) return false;
@@ -424,7 +432,9 @@
     if (arctic && (TEMPERATE_MARK.test(t) || FARM_FIELD_MARK.test(t))) return false;
     if (SAIL_ISLAND_MARK.test(t) && !sailOk) return false;
     if (FARM_FIELD_MARK.test(t) && !farmOk && wildLiv) return false;
+    if (FISH_WORK_MARK.test(t) && liv !== 'fish' && liv !== 'island' && wildLiv) return false;
     if (HUNT_WILD_MARK.test(t) && farmOk && !huntOk) return false;
+    if (HERD_ROPE_BAN.test(t)) return false;
     return true;
   }
 

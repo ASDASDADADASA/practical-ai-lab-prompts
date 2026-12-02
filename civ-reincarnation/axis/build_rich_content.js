@@ -460,6 +460,9 @@ function buildPools() {
     family: expand.unique(scrub(hand.family).concat(scrub(handX.family), scrub(farm.family), scrub(stages.family), by.care.slice(280, 340))),
     deathMoment: expand.unique(scrub(eraFlavor.shortLife || [])),
     /* 早期野味只给渔猎牧岛；定居早期另库，避免农场迁营埋火种 */
+    eraEarlyWildCore: expand.unique(scrub(childhoodEra.earlyWild).concat(scrub(eraFlavor.early || []))),
+    eraEarlyFish: expand.unique(scrub(childhoodEra.earlyFish || [])),
+    eraEarlyHerd: expand.unique(scrub(childhoodEra.earlyHerd || [])),
     eraEarlyWild: expand.unique(scrub(childhoodEra.earlyWild).concat(scrub(eraFlavor.early || []), scrub(childhoodEra.earlyFish), scrub(childhoodEra.earlyHerd))),
     eraEarlySettled: expand.unique(scrub(childhoodEra.earlySettled || [])),
     eraMiddle: expand.unique(scrub(eraFlavor.middle || [])),
@@ -706,17 +709,17 @@ var WORLD_ACT_EXTRA = {
     "你把货物换成上风一侧扛，离开仓库区。",
     "快步走过仓库后，你还是咳了两声。"
   ],
-  "征兵榜贴出同村三个名，你把农具握紧又松开。": [
-    "征兵榜贴出同村三个名，你把农具握紧又松开。",
-    "征兵榜上同村三个名，你把锄柄握出深印又松开。",
-    "你对着征兵榜认了又认，手里锄头快掉了。",
+  "征兵榜贴出同村三个名，你把牧杖握紧又松开。": [
+    "征兵榜贴出同村三个名，你把牧杖握紧又松开。",
+    "征兵榜上同村三个名，你把牧杖握出深印又松开。",
+    "你对着征兵榜认了又认，手里牧杖快掉了。",
     "同村三个名字在榜上，你蹲下假装绑鞋带。",
-    "你把农具靠墙，用袖口擦掉榜上的尘再看。",
-    "征兵榜前有人哭，你握紧锄柄不说话。",
-    "你抄下三个名字回家，农具拖出一路泥印。",
+    "你把牧杖靠墙，用袖口擦掉榜上的尘再看。",
+    "征兵榜前有人哭，你握紧牧杖不说话。",
+    "你抄下三个名字回家，牧杖拖出一路泥印。",
     "榜下围人时，你从缝里挤进去看完又退开。",
-    "你听见自己的村子被点到，手指在锄柄上发白。",
-    "松开农具后你又握回去，像怕它被人拿走。"
+    "你听见自己的村子被点到，手指在牧杖上发白。",
+    "松开牧杖后你又握回去，像怕它被人拿走。"
   ],
   "萨赫勒旱季井边排队比议事更早开始。": [
     "萨赫勒旱季井边排队比议事更早开始。",
@@ -1692,9 +1695,17 @@ function worldActVariants(text) {
       '新大陆的作物种子到村里，你先试种一畦。',
       '新大陆种子到村，你先在田角试种三垄，不敢铺开。'
     ]],
-    [/征兵榜贴出同村三个名，你把农具握紧又松开/, [
-      '征兵榜贴出同村三个名，你把农具握紧又松开。',
-      '征兵榜上同村三个名，你把锄柄握出深印又松开。'
+    [/征兵榜贴出同村三个名，你把牧杖握紧又松开|征兵榜贴出同村三个名，你把牧杖握紧又松开/, [
+      '征兵榜贴出同村三个名，你把牧杖握紧又松开。',
+      '征兵榜上同村三个名，你把牧杖握出深印又松开。',
+      '你对着征兵榜认了又认，手里牧杖快掉了。',
+      '同村三个名字在榜上，你蹲下假装绑鞋带。',
+      '你把牧杖靠墙，用袖口擦掉榜上的尘再看。',
+      '征兵榜前有人哭，你握紧牧杖不说话。',
+      '你抄下三个名字回家，牧杖拖出一路泥印。',
+      '榜下围人时，你从缝里挤进去看完又退开。',
+      '你听见自己的村子被点到，手指在牧杖上发白。',
+      '松开牧杖后你又握回去，像怕它被人拿走。'
     ]],
     [/种植园铃声按钟点响，你肩上的筐更沉/, [
       '种植园铃声按钟点响，你肩上的筐更沉。',
@@ -2053,7 +2064,10 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs, u
   /* 时代感专库；晚期段不再灌骨针／燧石 */
   var BONE_RE = /骨针|燧石|兽腱|赤铁矿|岩棚/;
   if (era < 9) {
-    pushDaily(takeUnique(shuffle(pools.eraEarlyWild, idx + 17), 28, usedGlobal), 'adult', ['forage', 'fish', 'herd', 'island'], 8, 90);
+    /* 早期渔／牧分库，禁止牧人生「鱼梁／鱼腹」 */
+    pushDaily(takeUnique(shuffle(pools.eraEarlyWildCore || pools.eraEarlyWild, idx + 17), 16, usedGlobal), 'adult', ['forage', 'island'], 8, 90);
+    pushDaily(takeUnique(shuffle(pools.eraEarlyFish || [], idx + 117), 12, usedGlobal), 'adult', ['fish'], 8, 90);
+    pushDaily(takeUnique(shuffle(pools.eraEarlyHerd || [], idx + 217), 12, usedGlobal), 'adult', ['herd'], 8, 90);
     pushDaily(takeUnique(shuffle(pools.eraEarlySettled, idx + 18), 28, usedGlobal), 'adult', ['farm', 'garden'], 8, 90);
   } else if (era < 18) {
     /* 竹筹/火漆/算盘等中古市井味只给东亚农耕圈 */
