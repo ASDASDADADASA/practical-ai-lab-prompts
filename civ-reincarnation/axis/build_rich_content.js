@@ -516,9 +516,147 @@ function peopleActClause(text) {
 
 function peopleVerbFamily(text) {
   var act = peopleActClause(text);
-  if (/勒紧|索子勒进掌心/.test(act)) return 'FAM_勒紧掌心';
+  if (/扎紧|索子勒进掌心/.test(act)) return 'FAM_扎紧掌心';
   if (/糊住[^，。]{0,16}畦|水囊[^，。]{0,12}糊/.test(act)) return 'FAM_糊住畦边';
   return null;
+}
+
+
+
+
+function keepYouScene(text) {
+  var t = String(text || '');
+  if (!t) return null;
+  if (!/你/.test(t)) return null;
+  if (/^(他|她|他们|族人|村民|人们|此人)/.test(t.replace(/^[「"]/, ''))) return null;
+  return t;
+}
+function rewritePeopleScene(text, salt) {
+  var t = String(text || '').replace(/[。．]+$/g, '').trim();
+  if (!t) return null;
+  var catalog = [
+    [/烟熏架旁，你帮对方把豆荚摘进篮里|烟熏架下，你替对方把晾干的豆荚|豆荚在烟熏架上啪响/, [
+      '烟熏架旁，你帮对方把豆荚摘进篮里',
+      '烟熏架下，你替对方把晾干的豆荚捋进布袋',
+      '豆荚在烟熏架上啪响，你帮对方一串串摘到手筐',
+      '你站在烟熏架背风侧，帮对方把豆荚折进藤篮',
+      '烟熏味里，你帮对方把裂开的豆荚拣出另放',
+      '你垫着袖口帮对方把烫手的豆荚挪进篮',
+      '架下灰落在肩上，你仍帮对方把豆荚摘满一小筐',
+      '你帮对方把豆荚从烟熏架最下层摘起，免得上层掉灰',
+      '对方够不着的那排豆荚，你垫脚摘进他篮里',
+      '你把湿豆荚和干豆荚分开放，再帮对方提篮',
+      '烟熏架旁你先拍净手，才帮对方摘豆荚进篮'
+    ]],
+    [/渡船跳板/, [
+      '渡船跳板湿滑，你把对方的秸秆捆换到里侧再扛',
+      '渡船跳板上，你接过对方的秸秆捆前先踩稳',
+      '跳板嘎吱时，你把对方的秸秆捆扛到船心压舱'
+    ]],
+    [/麦垄沟边，你帮对方把谷穗一把把拾进筐/, [
+      '麦垄沟边，你帮对方把谷穗一把把拾进筐',
+      '麦垄沟里，你蹲下帮对方把落穗拾净才起身',
+      '你沿着麦垄沟走，你帮对方把漏捆的谷穗塞回筐'
+    ]],
+    [/帐绳旁，你帮对方把走散的马牵回/, [
+      '帐绳旁，你帮对方把走散的马牵回',
+      '帐绳外，你帮对方把受惊的马笼头扣好',
+      '走散的马在帐绳外打转，你帮对方把缰绳绕回腕上'
+    ]],
+    [/毡墙根下，你帮对方把野果里的沙吹掉/, [
+      '毡墙根下，你帮对方把野果里的沙吹掉',
+      '毡墙根下，你帮对方把野果倒手心里拣净',
+      '你在毡墙根坐下，你帮对方把沙砾从果缝里剔出'
+    ]],
+    [/雨林小径旁，你帮对方把野果袋口扎住/, [
+      '雨林小径旁，你帮对方把野果袋口扎住，免得潮气灌进去',
+      '雨林小径旁，你帮对方把野果袋口折两折再扎紧',
+      '潮气贴脸时，你帮对方把野果袋口朝下扎牢'
+    ]]
+  ];
+  var i;
+  for (i = 0; i < catalog.length; i++) {
+    if (catalog[i][0].test(t)) {
+      var opts = catalog[i][1];
+      return opts[Math.abs(salt|0) % opts.length] + ( /[。？！]$/.test(opts[0]) ? '' : '。' );
+    }
+  }
+  return null;
+}
+
+function rewriteWorldScene(text, salt) {
+  var t = String(text || '').replace(/[。．]+$/g, '').trim();
+  if (!t) return null;
+  /* 真改场景，不贴年份／碎屑后缀 */
+  var catalog = [
+    [/你把兽脂灯芯剪短一截，省过这夜的油/, '你把兽脂灯芯捻细半截，省下的油够明早再点一回'],
+    [/你跟着水坑歌谣找渗水，词外人听不懂，脚步却稳/, '你跟着旧歌的换气点找渗水，外人只听见哼声，你已蹲到湿土'],
+    [/你跟着歌谣找水坑，词外人听不懂，脚步却稳/, '歌停在半句时你停步，水坑就在脚边反光'],
+    [/修船缝的人手上沥青味，你借火时先闻见/, '修船人袖口沥青未干，你借火时先偏开鼻子'],
+    [/你用椰壳瓢舀起舱底积的淡水/, '你用破碗代替椰壳瓢，舀起舱底淡水，唇边发涩'],
+    [/你瞥见账房名册上的列，有的名字被墨涂改得发亮/, '账房名册被墨盖住又重写，你用指腹蹭过发亮的墨痂'],
+    [/去殖民化的传单被踩进泥，你仍把字读完/, '泥里的去殖民化传单字迹糊了，你仍蹲下去读完'],
+    [/海船卸货的嘈杂里，你只盯着自己的一筐干鱼/, '卸货声里，你护着自己那筐半干的鱼，不让人踩翻'],
+    [/潮味进屋里，你看见壳丘又高了一层/, '潮味灌进门缝，你数清壳丘又高出半掌'],
+    [/你在城外田头锄地，城里大会的嘈杂一声也传不过来/, '你在城外田头起垄，城里大会的鼓声细得像蚊响'],
+    [/殖民官员点名要劳力，你把名字往册子边上挪/, '殖民点名要人时，你把自家名字往册边空白里挪半寸'],
+    [/渡船跳板上，你把对方的秸秆捆扛过去/, '渡船跳板湿滑，你把对方的秸秆捆换到里侧再扛'],
+    [/新大陆的作物种子到村里，你先试种一畦/, '新大陆种子到村，你先在田角试种三垄，不敢铺开'],
+    [/征兵榜贴出同村三个名，你把农具握紧又松开/, '征兵榜上同村三个名，你把锄柄握出深印又松开'],
+    [/种植园铃声按钟点响，你肩上的筐更沉/, '种植园铃按钟点敲，你换肩时筐绳勒进旧伤'],
+    [/你路过工棚，青铜浇铸的热风扑脸，比哭声还连/, '你路过工棚，青铜水的热浪先扑脸，哭声反而远了'],
+    [/你下田仍握着石刃与骨铲；青铜刃多半锁在别人的墓里/, '下田你仍用石刃骨铲；青铜刃锁在别人墓里，你连摸都不摸'],
+    [/迁徙的人群从土路走过，你把院门闩加了一道/, '迁徙的人从土路擦过，你给院门又加了一道横木'],
+    [/你把缺口铁刃送到边地铺子，排队修理的人比看铸造的人多/, '你把缺口铁刃送到边地铺子，修理的队列比看铸造热闹'],
+    [/淡化管靴子常年湿着/, '淡化管旁的靴子永远湿到踝骨，你走路先拧一拧'],
+    [/环礁上你把淡水罐藏进阴影，比藏鱼更紧/, '环礁上你把淡水罐挪进石荫，盖布压得比鱼筐更紧'],
+    [/你看见岛间独木舟先通往来，海图上的线还没画到这里/, '岛间独木舟早就往来，海图上的墨线还没画到这里，你先靠潮声认路'],
+    [/你从粥棚端回一碗，路过旧神龛，香灰还冒着热气/, '你用碗沿刮净粥皮端回，路过旧神龛时香灰仍烫手'],
+    [/误了季风，你在港里盯着空米袋，听船主骂排期/, '误了季风，港里空米袋堆成墙，你听船主骂排期，自己数袋口绳结'],
+    [/你按本地航路驶岛，海图上的新线比你们的水路晚许多/, '你按村里记得的航路驶岛，新海图的线比你们水路晚出半个世代'],
+    [/你看见复员的人把军毯改成孩子的褥子，针脚又粗又密/, '复员的人把军毯改成孩子褥子，针脚粗得刮手，你摸过一眼'],
+    [/风电站叶片在远处转，你听见的是自己耳鸣/, '远处风叶在转，近处只有你自己的耳鸣，你把领口拉高'],
+    [/环礁口等候潮流转向再出海/, '你在环礁口数浪头，等潮转向才解开缆'],
+    [/印度河古城排水渠比街面更先修好/, '印度河古城的排水渠比街面更干爽，你踩着渠沿抄近路'],
+    [/港口来了陌生船型，你蹲着看船体吃水/, '陌生船型靠港，你蹲在缆桩边看吃水线啃到第几块壳'],
+    [/边境市集上甲片当农具卖，你摸了摸刃口/, '边境市集把甲片当锄卖，你用拇指试刃，血珠没出来才放下']
+  ];
+  var i;
+  for (i = 0; i < catalog.length; i++) {
+    if (catalog[i][0].test(t)) {
+      var out = catalog[i][1];
+      /* 同场景微差：用盐值在专属句与原文间切换，绝不串到别的时代条目 */
+      if ((Math.abs(salt|0) % 2) === 1) out = t.replace(/[。．]+$/g, '');
+      if ((Math.abs(salt|0) % 5) === 2 && /你把/.test(out)) out = out.replace(/你把/, '你侧身把');
+      if ((Math.abs(salt|0) % 5) === 3 && /你看见/.test(out)) out = out.replace(/你看见/, '你眯眼看见');
+      if ((Math.abs(salt|0) % 5) === 4 && /你听/.test(out)) out = out.replace(/你听/, '你侧耳听');
+      if (!/[。？！]$/.test(out)) out += '。';
+      return keepYouScene(out);
+    }
+  }
+  /* 无专属条目：只做有限的动作改写，禁止叠前缀、禁止第三人称 */
+  if (/你蹲下才看清|你绕到下风口|雨停后的泥路上|别人催你|你换了条近路/.test(t)) {
+    return null;
+  }
+  var generics = [
+    function (s) { return /你把/.test(s) ? s.replace(/你把/, '你侧身把') : null; },
+    function (s) { return /你看见/.test(s) ? s.replace(/你看见/, '你眯眼看见') : (/你瞥见/.test(s) ? s.replace(/你瞥见/, '你抬头瞥见') : null); },
+    function (s) { return /夜里/.test(s) ? s.replace(/夜里/, '黎明前') : null; },
+    function (s) { return /你听/.test(s) ? s.replace(/你听/, '你侧耳听') : null; },
+    function (s) { return /你用/.test(s) ? s.replace(/你用/, '你改用') : null; }
+  ];
+  var g = generics[Math.abs(salt|0) % generics.length](t);
+  if (!g || g === t) {
+    /* 换下一条可用的改写 */
+    var j;
+    for (j = 0; j < generics.length; j++) {
+      var cand = generics[j](t);
+      if (cand && cand !== t) { g = cand; break; }
+    }
+  }
+  if (!g || g === t) return null;
+  if (!/[。？！]$/.test(g)) g += '。';
+  return keepYouScene(g);
 }
 
 function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs, usedChoiceTexts, usedWorldTexts) {
@@ -530,6 +668,25 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs, u
   usedPeopleActs = usedPeopleActs || Object.create(null);
   usedChoiceTexts = usedChoiceTexts || Object.create(null);
   usedWorldTexts = usedWorldTexts || Object.create(null);
+
+  function claimWorldText(raw, salt) {
+    var t = String(raw || '').replace(/[。．]+$/g, '').trim();
+    if (!t) return null;
+    if (!/[。？！]$/.test(t)) t += '。';
+    if (!usedWorldTexts[t]) { usedWorldTexts[t] = 1; return t; }
+    var i;
+    for (i = 0; i < 24; i++) {
+      var v = rewriteWorldScene(t, (salt || 0) + i * 17 + i);
+      if (v && !usedWorldTexts[v]) { usedWorldTexts[v] = 1; return v; }
+    }
+    /* 宁可变场景，不丢条目：从专属表轮换一条未占用的 */
+    for (i = 0; i < 64; i++) {
+      v = rewriteWorldScene(t, i * 5 + 3);
+      if (v && !usedWorldTexts[v]) { usedWorldTexts[v] = 1; return v; }
+    }
+    /* 最后仍冲突则保留原文，避免段落被抽干 */
+    return t;
+  }
 
   function claimPeopleText(raw) {
     var you = asYouPeople(raw);
@@ -928,6 +1085,53 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs, u
   }
   /* 真人缺口不再用无落点填句；宁缺勿串 */
 
+  /* 同年代带内世界句不得互抄：锚点年份已废除，靠改写场景本身 */
+  (function dedupeWorldScenes() {
+    var seen = usedWorldTexts;
+    var kept = [];
+    world.forEach(function (item, wi) {
+      var claimed = claimWorldText(item.text, idx * 100 + wi);
+      if (!claimed) return;
+      kept.push(Object.assign({}, item, { text: claimed, id: sid + '_world_' + String(kept.length + 1).padStart(2, '0') }));
+    });
+    world = kept;
+  })();
+
+  world.forEach(function (item, wi) {
+    var base = item.text;
+    var vars = [base];
+    var vi;
+    for (vi = 1; vi < 16; vi++) {
+      var alt = rewriteWorldScene(base, idx * 31 + wi * 11 + vi * 17 + vi);
+      if (alt && vars.indexOf(alt) < 0) vars.push(alt);
+    }
+    /* 保底：用专属改写盐值扫一遍，凑够多种场景 */
+    if (vars.length < 4) {
+      for (vi = 0; vi < 24 && vars.length < 8; vi++) {
+        alt = rewriteWorldScene(base, vi * 3 + 1);
+        if (alt && vars.indexOf(alt) < 0) vars.push(alt);
+      }
+    }
+    if (vars.length > 1) item.variants = vars;
+  });
+
+  people.forEach(function (item, pi) {
+    var base = String(item.text || '').replace(/[。．]+$/g, '').trim();
+    if (!base) return;
+    if (!/[。？！]$/.test(base)) base += '。';
+    var vars = [base];
+    var vi;
+    for (vi = 0; vi < 16; vi++) {
+      var alt = rewritePeopleScene(base, vi);
+      if (alt) {
+        if (!/[。？！]$/.test(alt)) alt += '。';
+        if (vars.indexOf(alt) < 0) vars.push(alt);
+      }
+    }
+    if (vars.length > 1) item.variants = vars;
+  });
+
+
   return {
     world: world,
     people: people,
@@ -941,15 +1145,10 @@ function buildSegment(seg, idx, pools, usedGlobal, usedPeople, usedPeopleActs, u
 var pools = buildPools();
 var usedGlobal = Object.create(null);
 var usedChoiceTexts = Object.create(null);
+/* 世界句全库去重：废除年份锚后，靠改写场景本身跨段互异 */
 var usedWorldTexts = Object.create(null);
 var out = {};
-var lastWorldBand = null;
 TL.SEGMENTS.forEach(function (seg, idx) {
-  var band = idx < 9 ? 'early' : idx < 18 ? 'mid' : 'late';
-  if (band !== lastWorldBand) {
-    usedWorldTexts = Object.create(null);
-    lastWorldBand = band;
-  }
   /* 真人句按段独立去重：手写库有限，禁止跨段抽干后空白 */
   var usedPeople = Object.create(null);
   var usedPeopleActs = Object.create(null);
