@@ -450,10 +450,17 @@
     var farmOk = liv === 'farm' || liv === 'garden';
     var huntOk = liv === 'forage' || liv === 'hunt' || liv === 'herd';
     var wildLiv = liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt';
-    /* 牧人生计：禁渔作／田作器物、勒进掌心、崖壁踏脚、驾筏离院（非两河牧作） */
+    /* 牧人生计：禁渔作／田作器物、勒进掌心、崖壁踏脚、驾筏离院、收成篮（非两河牧作） */
     if (liv === 'herd') {
       if (FISH_WORK_MARK.test(t) || FARM_FIELD_MARK.test(t) || HERD_ROPE_BAN.test(t)) return false;
-      if (/崖壁上凿出|踏脚浅窝|驾筏|篙尖/.test(t)) return false;
+      if (/崖壁上凿出|踏脚浅窝|驾筏|篙尖|收成的第一篮|第一篮放到中央/.test(t)) return false;
+      /* 同世勿把干草捆抛上草垛贴两次 */
+      if (/干草捆抛上/.test(t) && ctx.runUsedText) {
+        var hayDup;
+        for (hayDup in ctx.runUsedText) {
+          if (/干草捆抛上/.test(hayDup)) return false;
+        }
+      }
       /* 同一世只守一种畜：牛／羊／马，不串行 */
       if (ctx.herdFlock === 'cattle' && (SHEEP_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t))) return false;
       if (ctx.herdFlock === 'sheep' && (CATTLE_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t) || /牛车|牛鼻|牛轭|牛棚/.test(t))) return false;
@@ -817,7 +824,7 @@
         if (/芋架/.test(filled)) {
           filled = '你把芋圃的土垄培高一截，垄背齐过膝头。';
         }
-        /* 高地早期：无金属锯子；无衣裤／脱鞋 */
+        /* 高地早期：无金属锯子；无衣裤／脱鞋；饭在叶垫，睡草席／树皮 */
         if (/锯子锯掉|用锯子/.test(filled)) {
           filled = '你用石锛砍掉枯死的主枝。';
         } else if (/锯子/.test(filled)) {
@@ -826,6 +833,17 @@
         if (/衣裤/.test(filled)) filled = filled.split('衣裤').join('草裙');
         if (/下裳/.test(filled)) filled = filled.split('下裳').join('草裙');
         if (/脱鞋/.test(filled)) filled = filled.split('脱鞋').join('抬脚');
+        if (/早饭盛好放在桌上|放在桌上/.test(filled)) {
+          filled = '你把早起人的早饭盛好放在叶垫上。';
+        } else if (/桌上/.test(filled)) {
+          filled = filled.split('桌上').join('叶垫上');
+        }
+        if (/床铺让给产妇自己睡地铺|床铺.*地铺/.test(filled)) {
+          filled = '你把草席让给产妇，自己睡树皮垫。';
+        } else {
+          if (/床铺/.test(filled)) filled = filled.split('床铺').join('草席');
+          if (/地铺/.test(filled)) filled = filled.split('地铺').join('树皮垫');
+        }
       }
       /* 两河牧羊：禁欧洲牛棚院清点套句 */
       if (ctx.regionId === 'mesopotamia' && /棚院门口清点归栏|清点归栏的牲口，报给/.test(filled)) {
@@ -1183,7 +1201,7 @@
       var tenKinVisit = kin && !strongContinuity &&
         ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
          (state.seed === 17 && region.id === 'mesopotamia' && (livelihood === 'farm' || livelihood === 'herd')));
-      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false, kinSheepMid: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false };
+      var continuityUsed = { childYard: false, yardWork: false, yardWork2: false, kinReturn: false, kinChild: false, kinAdult: false, kinSheepMid: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false };
       function continuityOverride(beat) {
         /* 种子 777：至多一句竹席稻谷；写入 used，避免同车道再贴同一句 */
         if (state.seed === 777 && region.id === 'yangtze' && livelihood === 'farm' &&
@@ -1240,6 +1258,17 @@
               return '你把走散的羊赶回' + homeYard + '，' + kin + '在门口点着数目。';
             }
             return '你在' + homeYard + '里把饲槽刷净，' + kin + '把布递过来。';
+          }
+          /* 第二次青年拍：勿再抛干草，改刷饲槽／清粪 */
+          if (beat.stage === 'adult' && beat.age >= 16 && beat.age <= 18 && continuityUsed.yardWork && !continuityUsed.yardWork2) {
+            continuityUsed.yardWork2 = true;
+            if (herdFlock === 'cattle') {
+              return '你把' + homeYard + '里的饲槽刷净，槽底刮出隔夜的残料。';
+            }
+            if (herdFlock === 'sheep') {
+              return '你在' + homeYard + '里把水槽刷净再注满。';
+            }
+            return '你在' + homeYard + '门口把蹄印扫平，免得泥滑。';
           }
           if ((beat.stage === 'adult' || beat.stage === 'family') && beat.age >= 19 && beat.age <= 26 && !continuityUsed.kinReturn) {
             continuityUsed.kinReturn = true;
