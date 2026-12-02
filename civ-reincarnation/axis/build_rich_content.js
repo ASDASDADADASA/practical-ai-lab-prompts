@@ -1,0 +1,494 @@
+#!/usr/bin/env node
+/* 厚内容生成：种子词库 + 受控扩写 → content.fill.generated.js */
+'use strict';
+
+var fs = require('fs');
+var path = require('path');
+var TL = require('./timeline.data.js');
+var forage = require('./seeds_forage_fish.js');
+var farm = require('./seeds_farm_classic.js');
+var island = require('./seeds_choices_island.js');
+var stages = require('./seeds_stages_extra.js');
+var choicesExtra = require('./seeds_choices_extra.js');
+var worldPad = require('./seeds_world_people_pad.js');
+var eraFlavor = require('./seeds_era_flavor.js');
+var expand = require('./expand_phrases.js');
+var mega = require('./expand_mega.js');
+
+var FORAGE_LIV = ['forage', 'fish', 'herd', 'garden', 'island'];
+var FARM_LIV = ['farm', 'garden'];
+var LEAK_RE = /田埂|麦收|织布|守铺|油灯|工牌|车间|上工|教室|饭盒|西红柿|番茄/;
+var AWKWARD_RE = /汤掖好|被角又热|被角倒掉|被角移远|被角重新灌满|汤倒掉|汤移远|汤重新灌满|宽估并置|无名的手艺|放回原处。$/;
+
+function scrub(arr) {
+  return (arr || []).filter(function (s) {
+    return s && !LEAK_RE.test(s) && !AWKWARD_RE.test(s);
+  });
+}
+
+function approx(text, range, basis, recap) {
+  return { text: text, credibility: 'approx', approx: { range: range, basis: basis }, recap: recap || text.slice(0, 16) };
+}
+function fact(text, source, recap) {
+  return { text: text, credibility: 'fact', source: source, recap: recap || text.slice(0, 16) };
+}
+function personApprox(text, range, basis) {
+  return { text: text, credibility: 'approx', approx: { range: range, basis: basis }, recap: '传闻中的人' };
+}
+function personFact(text, source) {
+  return { text: text, credibility: 'fact', source: source, recap: text.slice(0, 12) };
+}
+
+/* —— 世界层加厚（每段 ≥6） —— */
+var WORLD = {
+  s01: [
+    approx('两河与尼罗一带已有灌溉与城邑聚落传统（年代宽估）', '约前四千纪后半至前三千纪', '古代近东考古与通史综述'),
+    approx('黄河与长江流域存在新石器晚期至青铜早期聚落', '约前三千纪', '中国新石器—青铜考古综述'),
+    approx('撒哈拉以南与澳大拉西亚许多地区已有人群活动，但少同期本地文字', '至少约前三千纪已有人在场', '全球史前人口分布综述'),
+    approx('安第斯与中部美洲高地已有驯化与村落生活', '约前三千纪', '美洲农业起源综述'),
+    approx('欧亚草原上牧猎移动已构成长距离接触通道', '约前三千纪', '欧亚草原考古综述'),
+    approx('太平洋岛屿航海定居在不同岛链上陆续发生（具体年代宽估）', '约前三千纪起陆续', '太平洋史前航海研究综述')
+  ],
+  s02: [
+    approx('印度河流域城市文化进入繁荣阶段（起讫年有争议）', '约前2600–前1900前后', '印度河文明考古综述'),
+    approx('两河流域城邦文书与神庙经济记录增多', '约前两千纪前半', '楔形文书传统综述'),
+    approx('爱琴海区域出现早期宫殿经济迹象', '约前两千纪', '爱琴考古综述'),
+    approx('黄河流域青铜礼器与高等级墓葬传统可见', '约前两千纪', '中国青铜时代考古综述'),
+    approx('西非森林与萨赫勒带人群的牧农渔猎生活延续', '约前两千纪', '西非史前考古综述'),
+    approx('北美林地与亚马孙流域人群活动延续，少拼音文字传统', '约前两千纪', '美洲史前综述')
+  ],
+  s03: [
+    approx('安纳托利亚与东地中海沿岸城邦网络更密', '约前两千纪中叶', '古代近东政治地理综述'),
+    approx('欧亚草原牧群移动路线成为长距离交流通道', '约前两千纪', '欧亚草原考古综述'),
+    approx('中部美洲高地农作物驯化与村落生活延续', '约前两千纪', '中美洲农业起源综述'),
+    approx('南亚次大陆北部政治体与城市传统发展', '约前两千纪中后叶', '早期南亚史综述'),
+    approx('埃及新王国时期的远征与神庙经济见于铭文传统', '约前两千纪后半', '埃及学综述'),
+    approx('日本列岛绳文生活传统仍以渔猎园圃为主', '约前两千纪', '日本史前考古综述')
+  ],
+  s04: [
+    approx('东地中海晚青铜国家体系出现动荡与重组', '约前1200前后数十年', '晚青铜崩溃研究综述'),
+    approx('黄河流域青铜礼制与高等级墓葬传统可见', '约前两千纪后半至前一千纪初', '中国青铜时代考古综述'),
+    approx('西非与萨赫勒带人群的牧农生活延续，少同期本地文字', '约前一千纪初已有人在场', '西非史前考古综述'),
+    approx('意大利半岛与西地中海航海贸易更活跃', '约前一千纪初', '地中海史前—早期历史综述'),
+    approx('阿拉伯半岛南缘香料贸易路线见于后世追述', '约前一千纪', '红海—阿拉伯贸易史综述'),
+    approx('塔斯马尼亚与澳大利亚干旱区人群生活延续', '约前一千纪', '澳大拉西亚史前综述')
+  ],
+  s05: [
+    approx('铁器在西亚—地中海—南亚等多地逐渐更常见', '约前一千纪前半', '早期铁器时代综述'),
+    approx('黄河流域列国文字材料开始增多', '约前一千纪中叶前后', '中国古文字学通论'),
+    approx('安第斯山地聚落与驯化传统延续', '约前一千纪', '安第斯考古综述'),
+    approx('希腊城邦制度与殖民活动改变爱琴—南意大利格局', '约前8–前6世纪', '古希腊史通论'),
+    approx('以色列—犹大等地的历史记忆进入希伯来圣经传统写定过程', '约前一千纪中叶', '圣经史学与考古对话综述；细节多争议'),
+    approx('中亚绿洲城镇成为东西方货物中转点', '约前一千纪', '丝路前史综述')
+  ],
+  s06: [
+    fact('周室东迁后，黄河中下游进入列国并立的政治局面。', '《史记·周本纪》'),
+    approx('地中海东部城邦与殖民活动活跃', '约前8–前5世纪', '古希腊史通论'),
+    approx('伊朗高原政治体扩张影响西亚格局', '约前6–前4世纪', '阿契美尼德史综述'),
+    fact('孔子讲学与弟子传统见于早期儒家文献。', '《史记·孔子世家》等'),
+    approx('印度次大陆思想流派并立（具体师承年代常有争议）', '约前6–前4世纪', '早期印度思想史综述'),
+    approx('凯尔特等欧洲人群的物质文化分布更清晰于考古', '约前一千纪中叶', '欧洲铁器时代考古综述')
+  ],
+  s07: [
+    fact('秦始皇二十六年，秦完成统一秩序的记载见于正史。', '《史记·秦始皇本纪》'),
+    approx('马其顿亚历山大东征改变西亚—中亚短时段政治地图', '约前334–前323', '古希腊史学传统与现代军政史综述'),
+    approx('南亚孔雀王朝等大型政治体出现（起讫细节有争议）', '约前4–前2世纪', '早期印度史综述'),
+    fact('汉武帝时期的制度与开边见于《汉书》。', '《汉书·武帝纪》'),
+    approx('罗马共和国晚期到早期帝制的扩张改变地中海政治', '约前2–前1世纪', '罗马史通论'),
+    approx('丝绸之路绿洲城镇承担长距离贸易', '约前2世纪以降', '丝路史综述')
+  ],
+  s08: [
+    fact('司马迁通史写作的志向见于其自序传统。', '《史记·太史公自序》'),
+    approx('地中海罗马政治体扩张至更大范围', '约前1世纪至公元1世纪', '罗马史通论'),
+    approx('东汉豪强与边防压力见于纪传', '约1–2世纪', '《后汉书》及相关研究'),
+    approx('贵霜等中亚政治体连接南亚与内陆亚洲', '约1–3世纪', '中亚古代史综述'),
+    approx('基督教在罗马帝国境内传播并引发政策反复', '约1–3世纪', '早期教会史综述'),
+    approx('萨赫勒与东非裂谷带人群生活延续，文字材料仍稀', '约1–2世纪', '非洲早期历史综述')
+  ],
+  s09: [
+    approx('帝国边缘与内地同时出现行政与信仰的新组合', '约2–3世纪', '古典晚期史综述'),
+    approx('中国东汉末至三国的战事与人口流动见于史籍', '约2–3世纪', '《三国志》及相关纪传'),
+    approx('萨珊与罗马东境长期对峙', '约3世纪', '晚期古代近东史综述'),
+    approx('玛雅等中部美洲城市文明进入更复杂阶段（具体王朝名慎用）', '约3–4世纪', '中美洲古典期考古综述'),
+    approx('佛教沿陆海通道在亚洲更广传播', '约2–4世纪', '佛教传播史综述'),
+    approx('北极沿岸与北美林地人群生活延续', '约2–3世纪', '北美北极考古综述')
+  ],
+  s10: [
+    approx('欧亚多地出现大规模人群迁徙与政权更迭', '约4–5世纪', '民族迁徙时代综述'),
+    fact('晋室南渡后的江左政权更迭见于正史。', '《晋书》相关本纪'),
+    approx('西罗马传统政治中心的崩溃改变西欧权力格局', '约5世纪', '晚期古代—中世纪早期史综述'),
+    approx('中部美洲古典城市文明持续', '约4–6世纪', '中美洲考古综述'),
+    approx('柔然—突厥前史等草原政治体互动见于汉文史籍侧写', '约5世纪', '内蒙古—中亚关系史综述；名称与边界多争议'),
+    approx('埃塞俄比亚高原与红海贸易联系加强', '约5–6世纪', '东北非古代史综述')
+  ],
+  s11: [
+    approx('阿拉伯半岛兴起的政治—信仰扩张迅速改变西亚北非地图', '约7世纪', '早期伊斯兰史综述'),
+    fact('唐高祖武德至太宗贞观年间的制度与开边见于两《唐书》。', '《旧唐书》《新唐书》本纪'),
+    approx('青藏高原与周边政权互动见于汉藏两侧记载', '约7世纪', '唐蕃关系研究综述'),
+    approx('拜占庭在丧失大片东方行省后重组防务', '约7世纪', '拜占庭史综述'),
+    approx('新罗等朝鲜半岛政权与唐交往密切', '约7世纪', '东亚古代关系史综述'),
+    approx('西非林缘社会复杂化，外部记载仍有限', '约7世纪', '西非早期国家研究综述')
+  ],
+  s12: [
+    approx('印度洋与东南亚海域贸易网络更密', '约8–9世纪', '印度洋贸易史综述'),
+    fact('安史之乱及其后续藩镇格局见于两《唐书》。', '《旧唐书·肃宗纪》等'),
+    approx('查理曼帝国的短暂整合影响西欧政治记忆', '约8–9世纪', '中世纪早期西欧史综述'),
+    approx('阿拔斯时代巴格达等城市成为翻译与学术中心之一', '约8–9世纪', '伊斯兰黄金时代史学综述'),
+    approx('渤海等东北亚政权见于多方记载', '约8–9世纪', '东北亚古代史综述'),
+    approx('波利尼西亚远端岛屿定居过程仍在继续（年代宽估）', '约8–10世纪', '太平洋史前年代学研究')
+  ],
+  s13: [
+    fact('北宋建立与文官体制强化见于《宋史》。', '《宋史·太祖纪》'),
+    approx('西亚—中亚的大型伊斯兰王朝并立', '约10–11世纪', '中世纪伊斯兰世界通史'),
+    approx('日本列岛王朝国家与地方社会并行', '约10–11世纪', '日本古代中世史通论'),
+    approx('基辅罗斯等东欧政治体接受拜占庭影响下的基督教', '约10世纪', '东欧中世纪史综述'),
+    approx('西非加纳等贸易政治体见于阿拉伯地理书传统', '约10–11世纪', '西非中世纪史综述'),
+    approx('欧洲城堡与骑士军事社会成形', '约10–11世纪', '中世纪西欧社会史综述')
+  ],
+  s14: [
+    fact('北宋末至南宋初的战事与迁都见于《宋史》。', '《宋史·钦宗纪》《宋史·高宗纪》'),
+    approx('西欧城市与大学开始更常见于记载', '约12世纪', '欧洲中世纪城市史综述'),
+    approx('东南亚大陆碑铭国家与水稻平原社会', '约12世纪', '东南亚古代史综述'),
+    approx('十字军运动造成地中海东岸反复易手', '约12世纪', '十字军史综述'),
+    approx('朱熹等理学建构影响东亚士人世界', '约12世纪', '宋明理学史综述'),
+    approx('马里等西非政治体的贸易财富见于外部旅行记述传统', '约13世纪前夜', '西非中世纪史综述')
+  ],
+  s15: [
+    approx('蒙古政治体的扩张改变欧亚多个区域的短时段统治', '约13世纪', '蒙元史与世界史综述'),
+    fact('元世祖朝的统一与制度见于《元史》。', '《元史·世祖纪》'),
+    approx('东非海岸贸易城镇见于阿拉伯旅行记载传统', '约13世纪', '斯瓦希里海岸史综述'),
+    approx('德里苏丹国等南亚伊斯兰政权扩张', '约13世纪', '中世纪南亚史综述'),
+    approx('西欧经院哲学与哥特建筑同期繁荣', '约13世纪', '欧洲高中世纪文化史综述'),
+    approx('日本鎌倉体制下武家政治确立', '约13世纪', '日本中世史通论')
+  ],
+  s16: [
+    approx('欧亚多地经历气候异常、瘟疫与人口波动（因果复杂）', '约14世纪', '中世纪晚期危机研究综述'),
+    fact('明太祖建国及相关制度见于《明史》。', '《明史·太祖纪》'),
+    approx('西非大型政治体与跨萨赫勒贸易', '约14世纪', '西非中世纪史综述'),
+    approx('奥斯曼在安纳托利亚与巴尔干扩张', '约14世纪', '奥斯曼早期史综述'),
+    approx('欧洲文艺复兴在若干城市萌芽', '约14世纪', '文艺复兴史学综述'),
+    approx('马加帕希特等爪哇强权影响群岛贸易', '约14世纪', '东南亚海上史综述')
+  ],
+  s17: [
+    approx('跨大西洋航行开始把美洲与欧非贸易缠在一起', '约15世纪末叶', '大航海时代综述'),
+    fact('明成祖迁都北京及相关工程见于《明史》。', '《明史·成祖纪》'),
+    approx('印刷术在东亚与欧洲各自路径上改变文本传播', '约15世纪', '书籍史综述'),
+    approx('君士坦丁堡易手改变东地中海政治象征', '约15世纪中叶', '晚期拜占庭—奥斯曼史综述'),
+    approx('葡萄牙沿非洲海岸建立停靠点网络', '约15世纪', '葡萄牙扩张史综述'),
+    approx('朝鲜王朝的科举与两班社会秩序延续', '约15世纪', '朝鲜时代史综述')
+  ],
+  s18: [
+    approx('美洲、非洲与欧亚的强制迁徙与殖民统治造成长期断裂', '约16世纪', '早期近代全球史综述'),
+    fact('明朝中后期的海禁、开海反复见于《明史》与实录传统。', '《明史》食货、外国等相关志传'),
+    approx('日本列岛政治统一进程加速', '约16世纪后半', '日本战国—织丰期研究综述'),
+    approx('宗教改革分裂西欧教会权威', '约16世纪', '宗教改革史综述'),
+    approx('莫卧儿帝国在南亚北部扩张', '约16世纪', '莫卧儿史综述'),
+    approx('俄罗斯越过乌拉尔向西伯利亚推进', '约16世纪末叶', '俄罗斯扩张史综述')
+  ],
+  s19: [
+    fact('清朝入关及随后的制度调整见于《清史稿》等。', '《清史稿》本纪、志'),
+    approx('大西洋奴隶贸易规模在统计估算上达到高峰期之一', '约17–18世纪之交前后', '奴隶贸易数量史研究'),
+    approx('科学学会与仪器观测在欧洲城市更常见', '约17世纪', '科学革命史学综述'),
+    approx('德川幕府确立日本锁国体制的基本框架', '约17世纪', '江户时代史通论'),
+    approx('荷兰等公司国家在印度洋—东南亚争贸易据点', '约17世纪', '公司殖民史综述'),
+    approx('三十年战争重创中欧人口与城镇', '约17世纪前半', '欧洲战争社会史综述')
+  ],
+  s20: [
+    approx('启蒙写作与革命政治在大西洋两岸互相激荡', '约18世纪', '大西洋革命研究综述'),
+    fact('乾隆朝的人口与垦殖压力常见于清实录与研究传统。', '《清高宗实录》及相关经济史综述'),
+    approx('工业革命在部分地区改变纺织与动力方式', '约18世纪后半', '经济史综述；地区极不均衡'),
+    approx('美国独立战争与宪法实验', '约18世纪后半', '早期美国史综述'),
+    approx('法国大革命改写欧洲政治词汇', '约18世纪末叶', '法国大革命史学综述'),
+    approx('太平洋测绘航行把更多岛群画进欧洲海图', '约18世纪', '航海探险史综述；须避免殖民贬称')
+  ],
+  s21: [
+    approx('蒸汽动力与铁路开始改变少数地区的旅行与货运', '约1800–1850', '交通史综述'),
+    fact('鸦片战争及随后条约见于清季史料与研究。', '《筹办夷务始末》等'),
+    approx('拉丁美洲多数地区结束伊比利亚殖民统治的形式', '约19世纪前数十年', '拉丁美洲独立运动史综述'),
+    approx('废奴运动在大西洋世界取得法律进展（各地不一）', '约1800–1850', '废奴史综述'),
+    approx('拿破仑战争重绘欧洲边界后经维也纳体系约束', '约1800–1815前后', '拿破仑时代史综述'),
+    approx('埃及穆罕默德·阿里的改革尝试', '约19世纪前半', '近东近代史综述')
+  ],
+  s22: [
+    fact('太平天国战争造成长江流域巨大破坏，见于清季记载。', '《清史稿》及相关方志、研究'),
+    approx('帝国主义瓜分与不平等条约网络扩展到更多地区', '约1850–1900', '帝国主义史综述'),
+    approx('细菌学说开始改变部分城市的医疗与公共卫生实践', '约19世纪后半', '医学史综述'),
+    approx('明治维新迅速改造日本制度与工业', '约1868以降', '日本近代史通论'),
+    approx('美国内战与奴隶制的法律终结', '约1861–1865', '美国内战史综述'),
+    approx('第二次工业革命中的电力与化工改变部分城市生活', '约19世纪末叶', '技术史综述')
+  ],
+  s23: [
+    fact('辛亥革命终结清朝统治，见于民初文献与研究。', '《临时政府公报》等'),
+    fact('1914年欧洲大战爆发，战火随后扩大。', '各国宣战文书与一战史档案传统'),
+    fact('1937年起中国全面抗战，苦难遍及南北。', '中国抗战史综述与档案'),
+    fact('1929年华尔街崩溃引发全球性萧条。', '经济史档案与研究综述'),
+    approx('非殖民化思想与民族主义运动在亚非更广传播', '约1900–1945', '反殖民运动史综述'),
+    fact('1939年欧洲再度陷入大战。', '二战史档案传统')
+  ],
+  s24: [
+    fact('1945年第二次世界大战结束。', '盟军受降文件与战后史综述'),
+    fact('中华人民共和国成立。', '1949年开国文献'),
+    approx('去殖民化浪潮使亚洲非洲大批新国家出现', '约1945–1970s', '去殖民化史综述'),
+    approx('冷战把世界分成对峙的军事与意识形态阵营', '约1947–1970s', '冷战史综述'),
+    approx('绿色革命改变部分地区的粮食产量', '约1960s–1970s', '农业史综述'),
+    fact('人类首次登陆月球。', 'NASA 任务记录与报道传统')
+  ],
+  s25: [
+    approx('集装箱航运与电子通信改变长距离协作节奏', '约1980–2000', '全球化经济史综述'),
+    fact('中国开始改革开放。', '中共十一届三中全会公报等'),
+    approx('互联网从研究网络进入更广泛的民用', '约1990年代', '互联网史综述'),
+    fact('苏联解体。', '1991年相关法律与国际承认文件传统'),
+    approx('艾滋病流行改变全球公共卫生议程', '约1980–2000', '医学社会史综述'),
+    approx('世界贸易组织扩大贸易规则覆盖面', '约1995前后', '国际贸易体制史综述')
+  ],
+  s26: [
+    approx('智能手机与移动网络成为许多城市的日常基础设施', '约2010年代', '数字媒介史综述'),
+    fact('2020年起新冠疫情在全球暴发并改变出入与照护方式。', 'WHO 相关通报与各国防疫文献'),
+    approx('气候记录频频刷新高温统计', '约2000–2026', 'IPCC 与气象机构统计口径'),
+    approx('社交媒体平台重塑新闻与社交传播', '约2010年代', '媒介史综述'),
+    fact('中国加入世界贸易组织后的贸易扩张见于官方统计与研究。', '海关与商务部统计公报等'),
+    approx('可再生能源成本下降改变部分国家的电力结构', '约2010–2026', '能源转型研究综述')
+  ]
+};
+
+var PEOPLE = {
+  s01: [personApprox('你听说过会开渠的人的名字，可没有人写下来。', '早于本地书写传统', '口述与考古不能还原具体个人'), personApprox('村里提起一位能观星定播种的长辈，只剩称呼。', '约前三千纪宽估', '无同期人名录'), personApprox('外路商人留下的只是几枚陌生样式的珠子。', '年代宽估', '物质交流不能还原其人姓名'), personApprox('接生的人只被叫作“会这件事的人”。', '约前三千纪', '无名专职者'), personApprox('守火的人一夜换三班，谁也不题姓。', '约前三千纪', '无姓氏社会常见'), personApprox('孩子都能跟着学的掘棍手法，发明者早被忘掉。', '约前三千纪', '技术匿名')],
+  s02: [personApprox('神庙泥板上有一批司书的名字，你未必撞见其中任一位。', '约前两千纪', '楔形文书人名传统'), personApprox('有人会烧一种特别薄的陶，却没留下自己的名字。', '约前两千纪', '手工业者匿名'), personApprox('牧场上的带头人靠口令管牲口，不靠文书。', '约前两千纪', '无文字牧区常见'), personApprox('渡口的老人能凭水声判断涨落。', '约前两千纪', '地方知识持有者'), personApprox('背上纹样的商人只在旱季出现。', '约前两千纪', '季节性贸易者'), personApprox('学徒把手烫出泡，师傅只教手法不留名。', '约前两千纪', '手工业匿名')],
+  s03: [personApprox('渡口的摆渡人比任何王的名字都更常被提起。', '约前两千纪中叶', '地方社会常识'), personApprox('有个会治骨伤的人，报酬用粮食结算。', '约前两千纪', '医疗史中的无名者'), personApprox('夜里守火的人换过好几班，谁也说不清姓。', '约前两千纪', '无姓氏社会常见'), personApprox('会唱行路歌的人换酒喝，歌比人长久。', '约前两千纪', '口传传统'), personApprox('两地之间跑腿的信使脚底有厚茧。', '约前两千纪', '早期通信者'), personApprox('盐工把盐块背到天黑才歇。', '约前两千纪', '资源采集劳动')],
+  s04: [personApprox('沿海有人记得“海上来的人”把港口烧过，细节对不上。', '约前1200前后', '晚青铜动荡的地方记忆形态'), personApprox('青铜作坊的学徒把手烫出泡，师傅只教手法。', '约前一千纪初', '手工业匿名'), personApprox('高原上的向导靠地貌认路，地图是后来的事。', '约前一千纪初', '无文字导航传统'), personApprox('修船的人闻得出木料是否蛀空。', '约前一千纪初', '航海手工业'), personApprox('边境集市上有个会说两种话的中间人。', '约前一千纪初', '双语掮客'), personApprox('守粮窖的人夜里不睡死。', '约前一千纪初', '仓储管理')],
+  s05: [personApprox('铁匠铺的学徒一天到晚拉风箱，外面的人只叫他小名。', '约前一千纪前半', '早期铁器时代社会常识'), personApprox('会唱长诗的人在火边换酒喝，诗比人长久。', '约前一千纪', '口传传统'), personApprox('边境集市上有个会说两种话的中间人。', '约前一千纪', '双语掮客现象'), personApprox('铸币的工匠把模具藏得很严。', '约前一千纪中叶', '早期铸币手工业'), personApprox('商队里的厨子用有限的水算粥。', '约前一千纪', '长途贸易日常'), personApprox('神庙外面卖还愿小物件的摊主。', '约前一千纪', '宗教周边经济')],
+  s06: [personApprox('列国之间跑买卖的人比使者还勤。', '约前8–前5世纪', '春秋战国商业活动综述'), personFact('孔子周游与讲学的事迹见于早期儒家文献传统。', '《史记·孔子世家》等'), personApprox('希腊城邦里有许多只留下一行碑铭的人。', '约前5世纪', '碑铭学匿名者'), personApprox('养士门客里有人只会倒酒，也有人会出主意。', '约前5–前3世纪', '门客社会'), personApprox('船队里负责看水位的人比舵手更少说话。', '约前5世纪', '航海分工'), personApprox('市井里写状纸的人按行数收钱。', '约前4世纪', '早期书写服务业')],
+  s07: [personFact('秦始皇巡游与制度更张见于《史记》。', '《史记·秦始皇本纪》'), personApprox('军团里的一名小队长，史书不会写到他。', '约前4–前2世纪', '军队基层匿名'), personApprox('翻译官在军营门口来回跑，两边都嫌他慢。', '约前3世纪', '早期帝国行政常识'), personApprox('驰道旁的驿卒一年到头在换马。', '约前3–前2世纪', '邮驿制度'), personApprox('盐铁官营之下的小吏只在簿书上留姓。', '约前2世纪', '《汉书》食货志传统下的行政匿名者'), personApprox('建造陵邑的民工按什伍编组。', '约前3世纪', '劳役组织')],
+  s08: [personFact('司马迁完成通史写作的志向见于其自序传统。', '《史记·太史公自序》'), personApprox('驿道上的邮人一年到头在换马。', '约前后两个世纪', '邮驿制度研究'), personApprox('罗马行省城里的酒馆主人只出现在残片账本上。', '约1世纪', '庞贝等遗址文书残片传统'), personApprox('边塞烽火台的戍卒靠口哨传更。', '约1–2世纪', '边防制度常识'), personApprox('画匠在墓壁留下图案，不留下自己。', '约1–2世纪', '墓葬艺术匿名'), personApprox('港口验货的人用粉笔在箱上画记号。', '约1世纪', '贸易港口日常')],
+  s09: [personApprox('病坊门口排队的人没有记下名字。', '约2–3世纪', '慈善与医疗史中的无名者'), personApprox('边塞烽火台的戍卒靠口哨传更。', '约2–3世纪', '边防制度常识'), personApprox('画匠在墓壁留下图案，不留下自己。', '约2–3世纪', '墓葬艺术匿名'), personApprox('佛寺里的厨僧把斋饭分得极匀。', '约3世纪', '寺院经济日常'), personApprox('抄经的人手腕有墨斑。', '约3世纪', '写本文化'), personApprox('市集上的稳婆比郎中更常被半夜叫醒。', '约2–3世纪', '生育照护')],
+  s10: [personApprox('逃难的队伍里，带头的只是个认路的人。', '约4–5世纪', '迁徙时代社会常识'), personApprox('僧院厨房的火常年不灭，执炊者轮换。', '约5世纪', '修道院生活研究'), personApprox('渡江船家的价码一天一个样。', '约4–5世纪', '战乱期交通常识'), personApprox('收留孤儿的人家把床铺得更挤。', '约5世纪', '战乱慈善'), personApprox('通事站在两军阵前，两边都盯着他的嘴。', '约5世纪', '外交翻译'), personApprox('修城墙的人把旧砖翻过来再用。', '约5世纪', '城市防御工程')],
+  s11: [personApprox('沙漠商队的向导按星认路。', '约7世纪', '沙漠交通传统'), personFact('玄奘西行求法的经历见于其传记传统。', '《大唐大慈恩寺三藏法师传》'), personApprox('运河纤夫的号子比衙门文告传得远。', '约7–8世纪', '运河社会史常识'), personApprox('藩镇牙兵里的什长只在花名册上有一笔。', '约8世纪前夜', '唐军事社会'), personApprox('译场里的笔受把梵语听成汉语。', '约7世纪', '佛典翻译制度'), personApprox('客舍掌柜按口音判断客人从哪条路来。', '约7世纪', '交通枢纽社会')],
+  s12: [personApprox('海船上的水手按港口换一小撮土产。', '约8–9世纪', '印度洋贸易社会史'), personApprox('藩镇牙兵里的一名什长，只在花名册上有一笔。', '约8–9世纪', '唐藩镇研究'), personApprox('纸工坊的学徒手臂常年浸在纸浆里。', '约9世纪', '造纸手工业史'), personApprox('维京船队里的桨手多数只留下绰号。', '约9世纪', '北欧航海社会史'), personApprox('市舶司门口排队报货的人脚不沾地。', '约9世纪', '海上贸易管理'), personApprox('敦煌石窟的供养人在壁上留下姓名，画匠往往没有。', '约9–10世纪', '敦煌艺术匿名工匠')],
+  s13: [personApprox('汴河码头的脚夫按件计价。', '约10–11世纪', '北宋城市研究'), personApprox('波斯商人在客栈用自己的秤复核。', '约11世纪', '陆上贸易社会史'), personApprox('书院门外卖炊饼的人比山长更早开门。', '约11世纪', '城市日常'), personApprox('高丽使者的通事在馆驿练习汉语声调。', '约11世纪', '东亚外交'), personApprox('磨坊看守按水位决定是否开闸。', '约11世纪', '中世纪技术社会'), personApprox('犹太商人的账本用自己的文字记数。', '约11世纪', '地中海贸易网络')],
+  s14: [personFact('宋钦宗在靖康之变中的命运见于《宋史》。', '《宋史·钦宗纪》'), personApprox('逃难船上的稳婆一夜接生两个孩子。', '约12世纪', '战乱人口流动常识'), personApprox('欧洲抄写室的修士手腕有墨斑。', '约12世纪', '中世纪书籍制作'), personApprox('临安茶馆里说书人按回收费。', '约12世纪', '南宋城市文化'), personApprox('西夏译场把佛经译成本地文字。', '约12世纪', '西夏文书传统'), personApprox('十字军港口的翻译按航次换钱。', '约12世纪', '地中海十字军官港')],
+  s15: [personApprox('驿站的通事会三种招呼语。', '约13世纪', '蒙元驿站与通事'), personApprox('海上的船主按季风排船期。', '约13世纪', '印度洋航海习惯'), personApprox('宫廷厨役只被叫作灶上的人。', '约13世纪', '宫廷服役匿名'), personApprox('马可·波罗一类旅行记述里的向导大多无名。', '约13世纪', '旅行记传统；向导匿名是常态'), personApprox('色目工匠把新式织机装进官作坊。', '约13世纪', '蒙元工艺制度'), personApprox('草原上的挤奶妇比战士更早起身。', '约13世纪', '游牧社会劳动')],
+  s16: [personApprox('瘟疫过后，坟地的新土还没有长草。', '约14世纪', '黑死病社会史'), personApprox('织户把成品背到城里，换回盐与铁。', '约14世纪', '农村手工业'), personApprox('城门吏查路引查到眼酸。', '约14世纪', '城市管理传统'), personApprox('戏班龙套比主角更常在路上。', '约14世纪', '戏曲社会史'), personApprox('粮长把催科的木牌插到各家门口。', '约14世纪', '明初赋役前史社会'), personApprox('威尼斯划船奴的名字写在合同边角。', '约14世纪', '地中海苦役劳动')],
+  s17: [personApprox('船队里的水手多数只留下花名。', '约15世纪', '航海人员名录残缺是常态'), personApprox('印刷铺的排字工手指被铅块烫出茧。', '约15世纪', '印刷手工业'), personApprox('运河上的闸工按水情起落板。', '约15世纪', '运河工程社会史'), personApprox('美洲航行里的翻译常常是被挟持学会语言的人。', '约15世纪末叶', '早期殖民接触研究；措辞避免贬称'), personApprox('景德镇窑工在釉色配方上互相留一手。', '约15世纪', '手工业秘密'), personApprox('朝鲜赴京使团的马夫比官员先认识路。', '约15世纪', '朝贡交通社会')],
+  s18: [personApprox('种植园账房里的名字成列，人却常常被写成货物。', '约16世纪', '早期近代奴隶制研究'), personApprox('耶稣会士学当地话，发音总差一口气。', '约16世纪', '传教语言学习记录传统'), personApprox('窑工在釉色配方上互相留一手。', '约16世纪', '手工业秘密'), personApprox('倭寇船上的水手来路复杂，花名对不上籍贯。', '约16世纪', '东亚海域史研究'), personApprox('银矿坑道里的人把蜡烛咬在牙间。', '约16世纪', '美洲矿业劳动史'), personApprox('澳门码头的通事按船收钱。', '约16世纪', '早期口岸社会')],
+  s19: [personApprox('帆船厨师用有限的淡水算粥的稠度。', '约17世纪', '航海日常生活研究'), personApprox('戏班里龙套比主角更常在路上。', '约17世纪', '戏曲社会史'), personApprox('显微镜旁的助手负责擦镜片。', '约17世纪', '早期科学实践中的无名助手'), personApprox('荷兰商馆的书记把货单抄三份。', '约17世纪', '公司档案制度'), personApprox('逃人的踪迹写在州县的通缉木牌上。', '约17世纪', '清初社会秩序'), personApprox('咖啡馆里传新闻的人比报纸快半步。', '约17世纪末叶', '公共领域萌芽')],
+  s20: [personApprox('纺纱厂童工的身高刚过机台。', '约18世纪后半', '工业革命劳动史'), personApprox('咖啡馆里传新闻的人比报纸快半步。', '约18世纪', '公共领域研究'), personApprox('漕船水手在闸口打牌等水。', '约18世纪', '漕运社会史'), personApprox('种植园逃亡者沿着河道夜里走。', '约18世纪', '废奴与逃亡叙述传统'), personApprox('百科全书的刻工把图版反着看。', '约18世纪', '启蒙出版业'), personApprox('新疆驿路上的通事靴底磨穿两双。', '约18世纪', '清西北交通')],
+  s21: [personApprox('铁路测量队员在泥地里摔坏过两支标尺。', '约1800–1850', '早期铁路工程记录传统'), personApprox('口岸翻译站着把两造的骂声压成官话。', '约1840年代', '条约口岸社会史'), personApprox('种植园逃亡者沿着河道夜里走。', '约19世纪前半', '废奴与逃亡叙述传统'), personApprox('蒸汽船上的司炉把煤铲到臂酸。', '约1830–1850', '早期蒸汽航运'), personApprox('识字班的老师用粉笔把笔画拆开教。', '约19世纪前半', '民众教育'), personApprox('报童把还热的油墨标题举过头顶。', '约19世纪中叶前夜', '都市新闻业')],
+  s22: [personApprox('电报生的手指终年是墨与铜的味道。', '约19世纪后半', '电信史'), personApprox('矿坑里的领班用哨声代替口令。', '约19世纪后半', '矿业劳动史'), personApprox('织厂女工把编号签别在衣襟内侧。', '约19世纪后半', '工厂劳动史'), personApprox('华工把家信读了许多遍。', '约19世纪后半', '移民劳动史'), personApprox('护士把体温计夹在腋下计时。', '约19世纪后半', '护理史'), personApprox('报馆校对用红笔改到深夜。', '约19世纪末叶', '新闻出版业')],
+  s23: [personApprox('战壕里的通信兵把湿掉的纸烤干再写。', '约1914–1918', '一战士兵日常研究'), personApprox('逃难妇孺把钥匙缝进衣角。', '约1930–1940s', '抗战迁徙社会史'), personApprox('夜班的人用冷水洗脸提神。', '约1900–1945', '工业劳动日常'), personApprox('防空警报响起时，人往地铁站里涌。', '约1940s', '二战城市防空'), personApprox('译电员把密码本叠在膝盖上。', '约1930–1940s', '情报通信史'), personApprox('难民营的医生把磺胺分得很紧。', '约1940s', '战时医疗')],
+  s24: [personApprox('复员军人把军毯改成孩子的褥子。', '约1945–1950s', '战后复员社会史'), personApprox('识字班的灯常熏黑鼻孔。', '约1950s', '扫盲运动日常记忆传统'), personApprox('海关验货员用粉笔在箱上画记号。', '约1960–1970s', '口岸工作日常'), personApprox('志愿垦荒的人把种子袋抱在胸前。', '约1950–1960s', '农业动员社会史'), personApprox('公交售票员的票夹里夹着零钱。', '约1960–1970s', '城市公共交通'), personApprox('放映员把胶片接好再摇铃。', '约1950–1970s', '农村放映队')],
+  s25: [personApprox('外来务工的人把信件读许多遍。', '约1980–1990s', '流动人口社会研究'), personApprox('传呼台的话务员嗓子哑了还接着接。', '约1990s', '中国通信业转型日常'), personApprox('网吧里的计时条一截一截撕。', '约1998–2000', '早期网吧文化记忆'), personApprox('下岗后摆摊的人每天先擦玻璃柜。', '约1990s', '国企改革社会史'), personApprox('BP 机响时，人要跑去回电话。', '约1990s', '通信史日常'), personApprox('证券交易所大厅里的人盯着滚动数字。', '约1990s', '资本市场社会')],
+  s26: [personApprox('送件的人在雨里把面单塞进防水袋。', '约2010s', '平台劳动研究'), personApprox('采样点的志愿者换了一箱手套。', '约2020–2022', '疫情防疫现场常见记述'), personApprox('夜班写字的人把键帽敲到指节发响。', '约2010–2026', '互联网从业日常'), personApprox('骑手把热汤罐夹在车筐里转弯。', '约2015–2026', '外卖劳动研究'), personApprox('居家办公的人把摄像头角度挪开乱衣服。', '约2020–2022', '疫情居家工作日常'), personApprox('社区团购的提货点用粉笔写门牌号。', '约2020–2022', '疫情生活供应')]
+};
+
+function tagDaily(text, stage, livelihoods, minAge, maxAge) {
+  return {
+    text: text,
+    credibility: 'fiction',
+    when: {
+      minAge: minAge,
+      maxAge: maxAge,
+      livelihoods: livelihoods
+    },
+    stage: stage,
+    recap: stage === 'infant' ? '幼时一瞬' : '寻常一日'
+  };
+}
+
+function buildPools() {
+  var by = expand.buildExtraDailyByLivelihood();
+  var big = mega.buildMegaByLivelihood();
+  var extraWarm = expand.unique(expand.buildExtraWarm().concat(mega.buildMegaWarm()).concat(scrub(stages.warm_extra)));
+  var extraInfant = expand.unique(expand.buildExtraInfant().concat(mega.buildMegaInfant()).concat(scrub(stages.infant)));
+
+  return {
+    forage: expand.unique(scrub(forage.daily_forage).concat(by.forage, big.forage, scrub(stages.work_wild), by.care.slice(0, 80))),
+    fish: expand.unique(scrub(forage.daily_fish).concat(by.fish, big.fish, scrub(island.daily_island))),
+    herd: expand.unique(scrub(farm.daily_herd).concat(by.herd, big.herd)),
+    garden: expand.unique(scrub(farm.daily_garden).concat(by.garden, big.garden)),
+    island: expand.unique(scrub(island.daily_island).concat(by.island, big.island)),
+    farm: expand.unique(scrub(farm.daily_farm).concat(scrub(farm.work), by.farm, big.farm, scrub(stages.work_settled))),
+    classic: expand.unique(scrub(farm.daily_classic).concat(by.classic, big.classic)),
+    modern: expand.unique(scrub(farm.daily_modern).concat(by.modern, big.modern)),
+    warmWild: expand.unique(scrub(forage.warm_wild).concat(extraWarm)),
+    warmSettled: expand.unique(scrub(farm.warm_settled).concat(extraWarm)),
+    infant: expand.unique(scrub(forage.infant).concat(extraInfant)),
+    child: expand.unique(scrub(forage.child).concat(scrub(stages.child), scrub(stages.youth))),
+    old: expand.unique(scrub(forage.old).concat(scrub(stages.old), by.care.slice(40, 120), big.care.slice(0, 80))),
+    illness: expand.unique(scrub(forage.illness).concat(scrub(stages.illness), by.care.slice(120, 200))),
+    festival: expand.unique(scrub(forage.festival).concat(scrub(stages.festival), by.care.slice(200, 280))),
+    family: expand.unique(scrub(farm.family).concat(scrub(stages.family), by.care.slice(280))),
+    deathMoment: expand.unique(scrub(eraFlavor.shortLife || [])),
+    eraEarly: expand.unique(scrub(eraFlavor.early || [])),
+    eraMiddle: expand.unique(scrub(eraFlavor.middle || [])),
+    eraLate: expand.unique(scrub(eraFlavor.late || [])),
+    choices: (island.choices || []).concat(choicesExtra.choices || [])
+  };
+}
+
+function takeUnique(pool, n, usedGlobal) {
+  var out = [];
+  for (var i = 0; i < pool.length && out.length < n; i++) {
+    var t = pool[i];
+    if (usedGlobal[t]) continue;
+    usedGlobal[t] = 1;
+    out.push(t);
+  }
+  /* 池不够时允许复用，但仍优先未用 */
+  for (var j = 0; j < pool.length && out.length < n; j++) {
+    out.push(pool[j]);
+  }
+  return out;
+}
+
+function shuffle(arr, seed) {
+  var a = arr.slice();
+  var s = seed;
+  for (var i = a.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    var j = s % (i + 1);
+    var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+
+function buildSegment(seg, idx, pools, usedGlobal) {
+  var sid = seg.id;
+  var era = idx; /* 0 early … 25 modern */
+  var daily = [];
+  var idn = 1;
+
+  function pushDaily(texts, stage, livs, minA, maxA) {
+    texts.forEach(function (t) {
+      var item = tagDaily(t, stage, livs, minA, maxA);
+      item.id = sid + '_d_' + String(idn++).padStart(3, '0');
+      daily.push(item);
+    });
+  }
+
+  /* 采集渔猎岛礁 — 对标案例站量级的段配额 */
+  pushDaily(takeUnique(shuffle(pools.forage, idx + 11), 70, usedGlobal), 'adult', ['forage'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.fish, idx + 22), 55, usedGlobal), 'adult', ['fish'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.island, idx + 33), 45, usedGlobal), 'adult', ['island'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.herd, idx + 44), 45, usedGlobal), 'adult', ['herd'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.garden, idx + 55), 40, usedGlobal), 'adult', ['garden'], 8, 90);
+
+  /* 农耕与市井：中后段加量 */
+  var farmN = era < 6 ? 35 : era < 14 ? 55 : 70;
+  pushDaily(takeUnique(shuffle(pools.farm, idx + 66), farmN, usedGlobal), 'adult', ['farm'], 8, 90);
+  if (era >= 8) {
+    pushDaily(takeUnique(shuffle(pools.classic, idx + 77), era >= 14 ? 50 : 30, usedGlobal), 'adult', ['farm', 'garden'], 10, 90);
+  }
+  if (era >= 18) {
+    pushDaily(takeUnique(shuffle(pools.modern, idx + 88), 55, usedGlobal), 'adult', ['farm'], 12, 90);
+  }
+
+  /* 人生阶段专库 */
+  pushDaily(takeUnique(shuffle(pools.infant, idx + 3), 20, usedGlobal), 'infant', null, 0, 5);
+  pushDaily(takeUnique(shuffle(pools.child, idx + 4), 35, usedGlobal), 'child', null, 5, 18);
+  pushDaily(takeUnique(shuffle(pools.family, idx + 5), 28, usedGlobal), 'family', FARM_LIV.concat(['herd']), 16, 70);
+  pushDaily(takeUnique(shuffle(pools.festival, idx + 6), 18, usedGlobal), 'festival', null, 8, 90);
+  pushDaily(takeUnique(shuffle(pools.illness, idx + 7), 28, usedGlobal), 'illness', null, 1, 95);
+  pushDaily(takeUnique(shuffle(pools.old, idx + 8), 28, usedGlobal), 'old', null, 55, 100);
+  pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 3);
+
+  /* 时代感专库 */
+  if (era < 9) {
+    pushDaily(takeUnique(shuffle(pools.eraEarly, idx + 17), 24, usedGlobal), 'adult', ['forage', 'fish', 'herd', 'island', 'farm'], 8, 90);
+  } else if (era < 18) {
+    pushDaily(takeUnique(shuffle(pools.eraMiddle, idx + 17), 24, usedGlobal), 'adult', ['farm', 'garden', 'herd', 'fish'], 10, 90);
+  } else {
+    pushDaily(takeUnique(shuffle(pools.eraLate, idx + 17), 24, usedGlobal), 'adult', ['farm'], 12, 90);
+  }
+
+  /* 暖意 */
+  var warmPool = era < 12
+    ? shuffle(pools.warmWild.concat(pools.warmSettled), idx + 9)
+    : shuffle(pools.warmSettled.concat(pools.warmWild), idx + 9);
+  var warmTexts = takeUnique(warmPool, 90, usedGlobal);
+  var warm = warmTexts.map(function (t, i) {
+    return {
+      id: sid + '_w_' + String(i + 1).padStart(3, '0'),
+      text: t,
+      credibility: 'fiction',
+      when: { minAge: 3 },
+      recap: '一点暖'
+    };
+  });
+
+  /* 抉择：每段 45 张，轮转种子库 */
+  var choices = [];
+  for (var c = 0; c < 45; c++) {
+    var src = pools.choices[(idx * 45 + c) % pools.choices.length];
+    choices.push({
+      id: sid + '_c_' + String(c + 1).padStart(3, '0'),
+      text: src.text,
+      credibility: 'fiction',
+      when: { minAge: 14 },
+      options: src.options.map(function (o) {
+        return { id: o.id, text: o.text, consequence: o.consequence, tags: o.tags || [] };
+      }),
+      recap: src.recap
+    });
+  }
+
+  var world = (WORLD[sid] || []).map(function (item, i) {
+    return Object.assign({ id: sid + '_world_' + String(i + 1).padStart(2, '0') }, item);
+  });
+  var people = (PEOPLE[sid] || []).map(function (item, i) {
+    return Object.assign({ id: sid + '_people_' + String(i + 1).padStart(2, '0') }, item);
+  });
+  var pad = worldPad[sid] || { world: [], people: [] };
+  pad.world.forEach(function (item) {
+    if (world.length >= 12) return;
+    world.push(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item));
+  });
+  pad.people.forEach(function (item) {
+    if (people.length >= 12) return;
+    people.push(Object.assign({ id: sid + '_people_' + String(people.length + 1).padStart(2, '0') }, item));
+  });
+
+  return {
+    world: world,
+    people: people,
+    daily: daily,
+    warm: warm,
+    choices: choices,
+    names: { style: 'honorific_only', pool: ['阿大', '阿宁', '小禾', '石子', '阿禾', '阿苗', '半斗'] }
+  };
+}
+
+var pools = buildPools();
+var usedGlobal = Object.create(null);
+var out = {};
+TL.SEGMENTS.forEach(function (seg, idx) {
+  out[seg.id] = buildSegment(seg, idx, pools, usedGlobal);
+});
+
+var file = path.join(__dirname, 'content.fill.generated.js');
+var body = '/* 由 build_rich_content.js 生成：厚内容。勿手改巨型 JSON；改种子/扩写器后重跑。 */\n' +
+  '(function (root, factory) {\n' +
+  '  if (typeof module === \'object\' && module.exports) module.exports = factory(require(\'./timeline.data.js\'));\n' +
+  '  else factory(root.CivTimeline);\n' +
+  '})(typeof self !== \'undefined\' ? self : this, function (TL) {\n' +
+  '  \'use strict\';\n' +
+  '  if (!TL) throw new Error(\'CivTimeline missing\');\n' +
+  '  var DATA = ' + JSON.stringify(out) + ';\n' +
+  '  Object.keys(DATA).forEach(function (sid) { TL.CONTENT[sid] = DATA[sid]; });\n' +
+  '  return TL;\n' +
+  '});\n';
+fs.writeFileSync(file, body);
+
+var tot = { daily: 0, warm: 0, choices: 0, world: 0, people: 0, uniqueDaily: 0 };
+var seenD = Object.create(null);
+Object.keys(out).forEach(function (sid) {
+  var c = out[sid];
+  tot.daily += c.daily.length;
+  tot.warm += c.warm.length;
+  tot.choices += c.choices.length;
+  tot.world += c.world.length;
+  tot.people += c.people.length;
+  c.daily.forEach(function (d) { if (!seenD[d.text]) { seenD[d.text] = 1; tot.uniqueDaily++; } });
+});
+console.log('wrote', file);
+console.log(tot);
+console.log('file MB', (fs.statSync(file).size / 1024 / 1024).toFixed(2));

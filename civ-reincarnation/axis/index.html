@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>文明转生模拟器</title>
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --ink: #1c1a16;
+      --muted: #6a645a;
+      --line: #cfc6b6;
+      --panel: #fffaf1;
+      --accent: #3d5a45;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #e7dfd0 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #dfe8df 0%, transparent 50%),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 6.5rem;
+    }
+    h1 {
+      font-weight: 600;
+      font-size: clamp(1.55rem, 4vw, 1.85rem);
+      letter-spacing: 0.08em;
+      margin: 0 0 0.35rem;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin-bottom: 1.25rem;
+    }
+    .status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 0.75rem 0;
+      margin-bottom: 1rem;
+    }
+    .status strong { color: var(--ink); font-weight: 600; }
+    .life {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 1.25rem 1.25rem 1rem;
+      margin-bottom: 0.85rem;
+      animation: rise 420ms ease both;
+    }
+    .life.compact {
+      padding: 0.7rem 1rem;
+      cursor: pointer;
+    }
+    .life.compact .lines,
+    .life.compact .source,
+    .life.compact h2 { display: none; }
+    .life.compact header { margin: 0; }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+    .life header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .life h2 {
+      font-size: 1.1rem;
+      margin: 0 0 0.75rem;
+      font-weight: 600;
+    }
+    .lines { list-style: none; padding: 0; margin: 0; }
+    .lines li {
+      padding: 0.35rem 0;
+      line-height: 1.7;
+      border-bottom: 1px dashed #e6dece;
+    }
+    .lines li:last-child { border-bottom: 0; }
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      color: var(--accent);
+      margin-right: 0.35rem;
+    }
+    .source {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0 0 1.25rem;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      padding: 0.65rem 0 0.85rem;
+      background: var(--bg);
+      border-bottom: 1px solid transparent;
+      box-shadow: 0 8px 12px -10px rgba(28, 26, 22, 0.35);
+    }
+    button {
+      font: inherit;
+      border: 1px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
+      padding: 0.55rem 0.9rem;
+      cursor: pointer;
+      transition: background 160ms ease, color 160ms ease;
+    }
+    button:hover { background: var(--ink); color: var(--bg); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #f7faf7; }
+    button.primary:hover { filter: brightness(1.05); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #recap { display: none; }
+    #recap.show { display: block; }
+    .chart {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+    }
+    .chart svg { width: 100%; height: auto; display: block; }
+    .legend { font-size: 0.85rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.5; }
+    .hint { font-size: 0.85rem; color: var(--muted); margin-top: 2rem; line-height: 1.6; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.25rem;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 0.45rem 0.85rem;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+      z-index: 20;
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 560px) {
+      main { padding: 1.25rem 1rem 7rem; }
+      .actions { gap: 0.4rem; }
+      button { padding: 0.5rem 0.7rem; font-size: 0.92rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>文明转生</h1>
+    <p class="sub">从约前 3000 年到 2026，一次次随机投胎。你多半是无名的人。没有数值条，没有养成——只有顺着历史活过的日子。</p>
+
+    <div class="status" id="status">
+      <span>第 <strong id="st-life">0</strong> 世</span>
+      <span>年份 <strong id="st-year">—</strong></span>
+      <span>距现代 <strong id="st-left">—</strong></span>
+      <span>种子 <strong id="st-seed">—</strong></span>
+    </div>
+
+    <div class="actions" id="actions">
+      <button class="primary" id="btn-next" type="button">再转一世</button>
+      <button id="btn-end" type="button">就此收束</button>
+      <button id="btn-modern" type="button">一路到现代</button>
+      <button id="btn-restart" type="button">重新从文明之初</button>
+      <button id="btn-from1900" type="button">从1900另开</button>
+      <button id="btn-new" type="button">再开一局</button>
+      <button id="btn-copy" type="button" title="复制可分享链接">复制本局链接</button>
+    </div>
+
+    <div id="lives"></div>
+
+    <section id="recap">
+      <h2>回顾</h2>
+      <p id="recap-summary" class="sub"></p>
+      <div class="chart" id="chart"></div>
+      <p class="legend" id="recap-legend"></p>
+      <div class="source" id="recap-sources"></div>
+    </section>
+
+    <p class="hint">出生年与寿命都是这一局里生成的，不是史料年份。无文字地区从轴起点就可投胎。「有没有人住」和「有没有同期文字」是两件事。正文里标了出处或「约／依据」的，都可以点开那一世往回看。点开折叠的一世可展开全文。</p>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="./timeline.data.js"></script>
+  <script src="./content.fill.generated.js"></script>
+  <script src="./engine.js"></script>
+  <script>
+    (function () {
+      var Eng = window.CivEngine;
+      var state = null;
+      var KEEP_EXPANDED = 4;
+
+      function $(id) { return document.getElementById(id); }
+
+      function parseBoot() {
+        var q = new URLSearchParams(location.search);
+        var opts = {};
+        if (q.has('seed') && q.get('seed') !== '') {
+          var seed = Number(q.get('seed'));
+          if (!isNaN(seed)) opts.seed = seed >>> 0;
+        }
+        if (q.has('start') && q.get('start') !== '') {
+          var start = Number(q.get('start'));
+          if (!isNaN(start)) opts.startYear = start;
+        }
+        return opts;
+      }
+
+      function syncUrl() {
+        if (!state) return;
+        var q = new URLSearchParams();
+        q.set('seed', String(state.seed));
+        if (state.startYear !== Eng.META.axisStart) q.set('start', String(state.startYear));
+        var next = location.pathname + '?' + q.toString() + location.hash;
+        history.replaceState(null, '', next);
+      }
+
+      function toast(msg) {
+        var el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function () { el.classList.remove('show'); }, 1600);
+      }
+
+      function fresh(opts) {
+        state = Eng.createState(opts || {});
+        $('lives').innerHTML = '';
+        $('recap').classList.remove('show');
+        $('recap-sources').innerHTML = '';
+        syncUrl();
+        updateStatus();
+        setEnded(false);
+        next();
+      }
+
+      function updateStatus() {
+        var last = state.lives[state.lives.length - 1];
+        $('st-life').textContent = String(state.lives.length);
+        $('st-seed').textContent = String(state.seed);
+        if (last) {
+          $('st-year').textContent = Eng.yearLabel(last.deathYear);
+          $('st-left').textContent = String(Math.max(0, Eng.META.axisEnd - last.deathYear)) + ' 年';
+        } else {
+          $('st-year').textContent = Eng.yearLabel(state.yearCursor);
+          $('st-left').textContent = String(Eng.META.axisEnd - state.yearCursor) + ' 年';
+        }
+      }
+
+      function setEnded(ended) {
+        $('btn-next').disabled = ended;
+        $('btn-modern').disabled = ended;
+        $('btn-end').disabled = ended && state.endReason !== 'manual';
+      }
+
+      function compactOlder() {
+        var nodes = $('lives').querySelectorAll('.life');
+        var n = nodes.length;
+        for (var i = 0; i < n; i++) {
+          if (i < n - KEEP_EXPANDED) nodes[i].classList.add('compact');
+          else nodes[i].classList.remove('compact');
+        }
+      }
+
+      function renderLife(life) {
+        var el = document.createElement('article');
+        el.className = 'life';
+        el.dataset.lifeIndex = String(life.index);
+        var writingNote = life.hasWriting
+          ? '此地此年已有同期文字传统（宽估）'
+          : '此地此年无同期文字——人仍在场';
+        el.innerHTML =
+          '<header><span>第 ' + life.index + ' 世 · ' + life.segmentLabel + '</span><span>' +
+          Eng.yearLabel(life.birthYear) + ' — ' + Eng.yearLabel(life.deathYear) +
+          ' · 活了 ' + life.ageAtDeath + ' 年</span></header>' +
+          '<h2>' + escapeHtml(life.regionLabel) +
+          (life.livelihood ? ' · ' + escapeHtml(life.livelihood) : '') + '</h2>' +
+          '<ul class="lines"></ul>' +
+          '<p class="source">' + writingNote + ' · 寿命抽样：' + escapeHtml(life.mortalityCredibility) +
+          '（' + escapeHtml(life.mortalityBasis) + '）</p>';
+        var ul = el.querySelector('.lines');
+        life.lines.forEach(function (ln) {
+          var li = document.createElement('li');
+          var label = {
+            birth: '生', childhood: '幼', child: '幼', infant: '幼', daily: '常', adult: '常',
+            family: '家', festival: '节', illness: '疾', old: '老', warm: '暖',
+            world: '世', people: '人', choice: '抉', death: '终', imprint: '印'
+          }[ln.kind] || '';
+          li.innerHTML = (label ? '<span class="tag">[' + label + ']</span>' : '') + escapeHtml(ln.text);
+          if (ln.source) {
+            li.innerHTML += '<div class="source">出处：' + escapeHtml(ln.source) + '</div>';
+          } else if (ln.approx && (ln.credibility === 'approx' || ln.kind === 'world' || ln.kind === 'people')) {
+            li.innerHTML += '<div class="source">约：' + escapeHtml(ln.approx.range || '') +
+              ' · 依据：' + escapeHtml(ln.approx.basis || '') + '</div>';
+          } else if (ln.credibility === 'modeled') {
+            li.innerHTML += '<div class="source">建模估算，非史料原文</div>';
+          }
+          ul.appendChild(li);
+        });
+        el.addEventListener('click', function () {
+          if (el.classList.contains('compact')) el.classList.remove('compact');
+        });
+        $('lives').appendChild(el);
+        compactOlder();
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      function next() {
+        var life = Eng.nextLife(state);
+        if (!life) {
+          showRecap();
+          setEnded(true);
+          return;
+        }
+        renderLife(life);
+        updateStatus();
+        if (state.ended) {
+          showRecap();
+          setEnded(true);
+        }
+      }
+
+      function showRecap() {
+        var r = Eng.recap(state);
+        $('recap').classList.add('show');
+        var bits = [];
+        r.lives.forEach(function (l) {
+          (l.recapBits || []).forEach(function (b) {
+            if (bits.indexOf(b) < 0) bits.push(b);
+          });
+        });
+        $('recap-summary').textContent =
+          '这一局走了 ' + r.lifeCount + ' 世，从 ' + Eng.yearLabel(r.firstYear) +
+          ' 到 ' + Eng.yearLabel(r.lastYear) + '。踏足：' + r.regions.join('、') + '。' +
+          (bits.length ? '留下的印记：' + bits.slice(0, 8).join('、') + '。' : '');
+        $('recap-legend').textContent = r.legend;
+        drawChart(r);
+        var srcs = [];
+        r.lives.forEach(function (l) {
+          (l.sources || []).forEach(function (s) { if (srcs.indexOf(s) < 0) srcs.push(s); });
+        });
+        $('recap-sources').innerHTML = srcs.length
+          ? ('<strong>这张图相关出处</strong><br>' + srcs.map(escapeHtml).join('<br>'))
+          : '本局正文里亮出的出处不多；虚线表示年月皆为生成值。';
+        compactOlder();
+      }
+
+      function drawChart(r) {
+        var maxAge = 1;
+        r.lives.forEach(function (l) { if (l.ageAtDeath > maxAge) maxAge = l.ageAtDeath; });
+        var rowH = 14;
+        var width = 640;
+        var height = Math.max(80, r.lives.length * rowH + 20);
+        var parts = ['<svg viewBox="0 0 ' + width + ' ' + height + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="各世寿命虚线图">'];
+        r.lives.forEach(function (l, i) {
+          var y = 12 + i * rowH;
+          var w = Math.max(4, (l.ageAtDeath / maxAge) * (width - 80));
+          parts.push('<text x="0" y="' + (y + 3) + '" font-size="9" fill="#6a645a">' + l.index + '</text>');
+          parts.push('<line x1="24" y1="' + y + '" x2="' + (24 + w) + '" y2="' + y +
+            '" stroke="#3d5a45" stroke-width="2" stroke-dasharray="4 3" />');
+        });
+        parts.push('</svg>');
+        $('chart').innerHTML = parts.join('');
+      }
+
+      $('btn-next').onclick = function () { next(); };
+      $('btn-end').onclick = function () {
+        Eng.endNow(state);
+        showRecap();
+        setEnded(true);
+      };
+      $('btn-modern').onclick = function () {
+        var guard = 0;
+        while (!state.ended && guard < 400) {
+          var life = Eng.nextLife(state);
+          if (life) renderLife(life);
+          guard++;
+        }
+        updateStatus();
+        showRecap();
+        setEnded(true);
+        toast('已走到现代 · 共 ' + state.lives.length + ' 世');
+      };
+      $('btn-restart').onclick = function () { fresh({ startYear: Eng.META.axisStart }); };
+      $('btn-from1900').onclick = function () { fresh({ startYear: 1900 }); };
+      $('btn-new').onclick = function () { fresh(); };
+      $('btn-copy').onclick = function () {
+        syncUrl();
+        var url = location.href;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () { toast('已复制本局链接'); }).catch(function () {
+            toast(url);
+          });
+        } else {
+          toast(url);
+        }
+      };
+
+      window.__civ = {
+        fresh: fresh,
+        getState: function () { return state; },
+        next: next,
+        Eng: Eng
+      };
+
+      fresh(parseBoot());
+    })();
+  </script>
+</body>
+</html>
