@@ -27,12 +27,33 @@
 
   /* —— 可复现随机 —— */
   function mulberry32(a) {
-    return function () {
+    function next() {
       a |= 0; a = a + 0x6d2b79f5 | 0;
       var t = Math.imul(a ^ a >>> 15, 1 | a);
       t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
+    }
+    next.getState = function () { return a >>> 0; };
+    next.setState = function (s) { a = (s >>> 0) | 0; };
+    return next;
+  }
+
+  function isLectureText(text, kind) {
+    var t = String(text || '');
+    if (!t) return true;
+    /* 贴身现场框架才算非讲义（避免「有人群」误伤成「有人」） */
+    if (/你|听见|看见|门口|手里|脚底|路旁|耳边|肩头|汗|碗沿|席角|火旁|井边|渡口|告示|货郎|墙根|门缝|手套|雪墙|挡风/.test(t)) {
+      return false;
+    }
+    if (/有人在|有人说|有人念|有人把|有人等|有人议/.test(t)) return false;
+    if (kind === 'people' || kind === 'person') {
+      if (/水手|学徒|牙兵|桨手|脚不沾地|花名册|纸浆|绰号|泥缝|清淤|腰常年/.test(t)) return false;
+    }
+    if (kind === 'world') {
+      /* 世界层没有现场框架的第三人称地名句，一律当讲义砍掉 */
+      if (t.length >= 12) return true;
+    }
+    return /见于|政权|帝国|网络更密|影响西欧|成为.*中心|记载|通史|格局|短暂整合|贸易网络|藩镇格局|翻译与学术|（具体年代宽估）|考古综述|去殖民化|独立运动|全球史|综述|通史综述|政治记忆|学术中心|古城排水|路径靠口传|能走出几百里|已有人群活动/.test(t);
   }
 
   function pick(rng, arr) {
@@ -315,10 +336,11 @@
   }
 
   /* 生计×区域串味：日常／暖意／抉择不得把东亚玩具、帆角救漂、田头农具甩到错人生 */
-  var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道/;
+  var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道|竹杯|温蜜水|蜜水/;
   var SAIL_ISLAND_MARK = /帆角|信风|救漂葫芦|舷外|环礁|晒鱼|潮退|救漂|出海的人把帆|迎来的信风/;
-  var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺/;
+  var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽/;
   var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
+  var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉/;
   var EAST_ZONE = { east_asia: 1, se_asia: 1 };
   var SAIL_ZONE = { pacific: 1, oceania: 1, se_asia: 1 };
   var NON_EAST_ZONE = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1, europe: 1 };
@@ -342,6 +364,7 @@
       if (!hasEast && zs.indexOf('global') < 0) return false;
       if (zs.indexOf('arctic') >= 0) return false;
     }
+    if (zs.indexOf('arctic') >= 0 && TEMPERATE_MARK.test(t)) return false;
     if (SAIL_ISLAND_MARK.test(t) && !sailOk) return false;
     if (FARM_FIELD_MARK.test(t) && !farmOk && (liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt')) {
       return false;
@@ -460,18 +483,22 @@
     pool = localFirst(pool);
     /* 世界／真人：有出处的 fact 加权，让回顾常能亮出可见引用 */
     if (kind === 'world' || kind === 'people') {
+      var lived = pool.filter(function (item) { return !isLectureText(item.text, kind); });
+      if (lived.length) pool = lived;
+      else if (kind === 'world') {
+        /* 只剩讲义：交给上层改用 worldBeside，这里返回 null 信号用空池 */
+        return null;
+      }
       var facts = pool.filter(function (item) {
         return item.credibility === 'fact' && item.source;
       });
-      if (facts.length && rng() < 0.7) pool = facts;
-      /* 压低通史讲义感：优先带身体／现场痕迹的句子 */
+      if (facts.length && rng() < 0.55) pool = facts;
       var sensory = pool.filter(function (item) {
         var t = item.text || '';
-        if (/（具体年代宽估）|通史综述|考古综述/.test(t)) return false;
-        return /你|手|脚|听见|看见|气味|夜里|火旁|河岸|路旁|门口|窗外|耳边|肩|汗/.test(t) ||
-          t.length < 42;
+        return /你|手|脚|听见|看见|气味|夜里|火旁|河岸|路旁|门口|窗外|耳边|肩|汗|告示|渡口|井边/.test(t) ||
+          t.length < 36;
       });
-      if (sensory.length && rng() < 0.62) pool = sensory;
+      if (sensory.length && rng() < 0.72) pool = sensory;
     }
     if (preferStage) {
       var staged = pool.filter(function (item) { return item.stage === preferStage; });
@@ -668,7 +695,14 @@
     function tmpl(key, year) {
       var list = TEMPLATES[key];
       if (!list || !list.length) return '';
-      return fill(pick(rng, list), year);
+      var unused = list.filter(function (raw) {
+        var filled = fill(raw, year);
+        return !(ctxBase.runUsedText && ctxBase.runUsedText[filled]);
+      });
+      var raw = pick(rng, unused.length ? unused : list);
+      var text = fill(raw, year);
+      if (ctxBase.runUsedText && text) ctxBase.runUsedText[text] = true;
+      return text;
     }
     function noteItem(item) {
       if (!item) return;
@@ -741,73 +775,99 @@
         text: tmpl('infantDeath', deathYear)
       });
     } else {
-      /* 童年：长命世至少两拍，避免薄壳 */
+      /* 连接的人生弧：童年 → 活计 → 家室 → 老年；年龄带互不交叉，章回只起一次 */
+      var plan = [];
+      function addBeat(chapter, age, stage, forceTmpl) {
+        age = clamp(age, 1, Math.max(1, ageAtDeath - 1));
+        plan.push({ chapter: chapter, age: age, stage: stage, forceTmpl: forceTmpl || null });
+      }
+      var childHi = Math.min(12, Math.max(6, Math.floor(ageAtDeath * 0.2)));
+      var workLo = Math.min(ageAtDeath - 1, Math.max(childHi + 1, 14));
+      var familyLo = ageAtDeath >= 24 ? Math.min(ageAtDeath - 1, Math.max(workLo + 2, 24)) : null;
+      var oldLo = ageAtDeath >= 55 ? Math.min(ageAtDeath - 1, Math.max((familyLo || workLo) + 2, 55)) : null;
+      var workHi = familyLo != null ? familyLo - 1 : (oldLo != null ? oldLo - 1 : ageAtDeath - 1);
+
       if (ageAtDeath >= 6) {
-        var childAges = ageAtDeath >= 12
-          ? [Math.min(7, ageAtDeath - 1), Math.min(11, ageAtDeath - 1)]
-          : [Math.min(8, ageAtDeath - 1)];
-        if (ageAtDeath >= 16) childAges.push(Math.min(14, ageAtDeath - 1));
-        var ci;
-        for (ci = 0; ci < childAges.length; ci++) {
-          var cAge = childAges[ci];
-          var childItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, cAge, 'child', fill);
-          if (childItem) noteItem(childItem);
-          else if (ci === 0) {
-            lines.push({
-              kind: 'childhood',
-              age: cAge,
-              text: tmpl('childhood', birthYear + cAge),
-              fallback: true
-            });
-          }
+        addBeat('child', Math.min(6, childHi), 'child');
+        if (ageAtDeath >= 9 && childHi >= 8) addBeat('child', Math.min(9, childHi), 'child');
+        if (ageAtDeath >= 12 && childHi >= 11) addBeat('child', childHi, 'child');
+      }
+      if (ageAtDeath >= 14 && workLo <= workHi) {
+        var workN = ageAtDeath >= 45 ? 4 : (ageAtDeath >= 28 ? 3 : 2);
+        var eraN = parseInt(String(segs.id || '').replace(/^s/, ''), 10) || 1;
+        if (eraN >= 21 && ageAtDeath >= 25) workN = Math.max(workN, 4);
+        var wi;
+        for (wi = 0; wi < workN; wi++) {
+          var span = Math.max(0, workHi - workLo);
+          var wAge = workLo + Math.floor(span * (wi + 1) / (workN + 1));
+          addBeat('work', wAge, 'adult');
+        }
+        if (ageAtDeath >= 12 && rng() < (ageAtDeath >= 30 ? 0.7 : 0.45)) {
+          addBeat('work', clamp(Math.floor((workLo + workHi) / 2), workLo, workHi), 'festival');
+        }
+        if (ageAtDeath >= 8 && rng() < 0.55 && familyLo == null) {
+          addBeat('work', clamp(Math.floor(workLo + (workHi - workLo) * 0.7), workLo, workHi), 'illness');
         }
       }
+      if (familyLo != null) {
+        var familyHi = oldLo != null ? oldLo - 1 : ageAtDeath - 1;
+        addBeat('family', clamp(familyLo, familyLo, familyHi), 'family');
+        if (ageAtDeath >= 28 && rng() < 0.75) {
+          addBeat('family', clamp(Math.floor((familyLo + familyHi) / 2), familyLo, familyHi), 'festival');
+        }
+        if (rng() < 0.62) {
+          addBeat('family', clamp(Math.floor(familyLo + (familyHi - familyLo) * 0.65), familyLo, familyHi), 'illness');
+        }
+      }
+      if (oldLo != null) {
+        addBeat('old', oldLo, 'old');
+        if (ageAtDeath >= 70 && rng() < 0.6) {
+          addBeat('old', Math.min(ageAtDeath - 1, ageAtDeath - 2), 'old');
+        }
+      }
+      plan.sort(function (a, b) {
+        var rank = { child: 1, work: 2, family: 3, old: 4 };
+        return a.age - b.age || (rank[a.chapter] || 9) - (rank[b.chapter] || 9);
+      });
 
-      /* 日常多拍：覆盖少年→壮年；近世略加厚，弥补短轴局 */
-      var beats = RULES.grownDailyBeats || 4;
-      var eraN = parseInt(String(segs.id || '').replace(/^s/, ''), 10) || 1;
-      if (eraN >= 21 && ageAtDeath >= 25) beats = Math.max(beats, 6);
-      if (ageAtDeath < 18) beats = Math.min(beats, 2);
-      else if (ageAtDeath < 35) beats = Math.min(beats, 3);
-      var fracs = [0.28, 0.42, 0.58, 0.72, 0.85];
-      var bi;
-      for (bi = 0; bi < beats; bi++) {
-        var frac = fracs[bi] || (0.3 + bi * 0.15);
-        var dailyAge = Math.min(Math.max(ageAtDeath >= 12 ? 12 : 6, Math.floor(ageAtDeath * frac)), ageAtDeath - 1);
-        var stagePref = 'adult';
-        if (dailyAge < 12) stagePref = 'child';
-        else if (dailyAge < 22) stagePref = null; /* 少年：让 youth/adult 池自然竞争 */
-        var dItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, dailyAge, stagePref, fill);
-        if (dItem) noteItem(dItem);
-        else if (bi === 0) {
+      var seenChapter = {};
+      var arcKey = { child: 'arcChild', work: 'arcWork', family: 'arcFamily', old: 'arcOld' };
+      var pi;
+      for (pi = 0; pi < plan.length; pi++) {
+        var beat = plan[pi];
+        if (beat.chapter && !seenChapter[beat.chapter] && arcKey[beat.chapter]) {
+          var bridge = tmpl(arcKey[beat.chapter], birthYear + beat.age);
+          if (bridge) {
+            lines.push({
+              kind: 'arc',
+              chapter: beat.chapter,
+              age: beat.age,
+              text: bridge
+            });
+          }
+          seenChapter[beat.chapter] = 1;
+        }
+        var item = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, beat.age, beat.stage, fill);
+        if (item) noteItem(item);
+        else if (beat.stage === 'child') {
+          lines.push({
+            kind: 'childhood',
+            age: beat.age,
+            text: tmpl('childhood', birthYear + beat.age),
+            fallback: true
+          });
+        } else if (pi === 0 || beat.forceTmpl) {
           lines.push({
             kind: 'daily',
-            age: dailyAge,
-            text: tmpl('daily', birthYear + dailyAge),
+            age: beat.age,
+            text: tmpl('daily', birthYear + beat.age),
             fallback: true
           });
         }
       }
 
-      /* 家庭 / 节庆 / 疾患 / 老年：抬高出现率，长命世几乎必见 */
-      if (ageAtDeath >= 20 && rng() < (ageAtDeath >= 40 ? 0.85 : 0.65)) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(28, ageAtDeath - 1), 'family', fill));
-      }
-      if (ageAtDeath >= 12 && rng() < (ageAtDeath >= 30 ? 0.7 : 0.45)) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.5), ageAtDeath - 1), 'festival', fill));
-      }
-      if (ageAtDeath >= 8 && rng() < 0.62) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(Math.floor(ageAtDeath * 0.65), ageAtDeath - 1), 'illness', fill));
-      }
-      if (ageAtDeath >= 55) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(ageAtDeath - 1, Math.max(58, ageAtDeath - 3)), 'old', fill));
-      }
-      if (ageAtDeath >= 70 && rng() < 0.55) {
-        noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(ageAtDeath - 1, ageAtDeath - 2), 'old', fill));
-      }
-
-      /* 暖意：至少一拍，长命两拍 */
-      var warmAge = Math.min(Math.floor(ageAtDeath * 0.55), ageAtDeath - 1);
+      /* 暖意嵌在弧中：工作段与家室段各可能一拍 */
+      var warmAge = Math.min(Math.floor(ageAtDeath * 0.48), ageAtDeath - 1);
       var warm = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warmAge }), used);
       if (warm) {
         lines.push({ kind: 'warm', age: warmAge, text: fill(warm.text, birthYear + warmAge), id: warm.id });
@@ -820,41 +880,64 @@
           fallback: true
         });
       }
-      if (ageAtDeath >= 25) {
-        var warm2 = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: Math.min(ageAtDeath - 1, warmAge + 8) }), used);
+      if (ageAtDeath >= 28) {
+        var warm2Age = Math.min(ageAtDeath - 1, Math.max(warmAge + 6, Math.floor(ageAtDeath * 0.62)));
+        var warm2 = pickContent(rng, 'warm', Object.assign({}, ctxBase, { age: warm2Age }), used);
         if (warm2) {
-          lines.push({ kind: 'warm', age: Math.min(ageAtDeath - 1, warmAge + 8), text: fill(warm2.text, birthYear + warmAge), id: warm2.id });
+          lines.push({ kind: 'warm', age: warm2Age, text: fill(warm2.text, birthYear + warm2Age), id: warm2.id });
           noteItem(warm2);
         }
       }
 
-      /* 世界层：长命世必有；短成也高概率 */
+      /* 世界／真人贴在身边：拒绝通史讲义；不行就改用 worldBeside */
+      var besideAge = Math.min(Math.floor(ageAtDeath * 0.55), ageAtDeath - 1);
       if (ageAtDeath >= 10 || rng() < 0.85) {
-        var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: warmAge }), used);
-        if (world) {
+        var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
+        if (world && !isLectureText(world.text, 'world')) {
           lines.push({
             kind: 'world',
-            age: null,
-            text: fill(world.text, birthYear),
+            age: besideAge,
+            text: fill(world.text, birthYear + besideAge),
             credibility: world.credibility,
             source: world.source,
             approx: world.approx,
             id: world.id
           });
           noteItem(world);
+        } else {
+          var personFirst = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
+          if (personFirst && !isLectureText(personFirst.text, 'people')) {
+            lines.push({
+              kind: 'people',
+              age: besideAge,
+              text: fill(personFirst.text, birthYear + besideAge),
+              credibility: personFirst.credibility,
+              source: personFirst.source,
+              approx: personFirst.approx,
+              id: personFirst.id
+            });
+            noteItem(personFirst);
+          } else {
+            lines.push({
+              kind: 'world',
+              age: besideAge,
+              text: tmpl('worldBeside', birthYear + besideAge),
+              credibility: 'modeled',
+              beside: true
+            });
+          }
         }
       }
 
-      /* 真人层 */
       var personP = RULES.personHitDefault || 0.215;
-      if (ageAtDeath >= 40) personP = Math.min(0.4, personP + 0.08);
+      if (ageAtDeath >= 40) personP = Math.min(0.45, personP + 0.1);
       if (rng() < personP) {
-        var person = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: warmAge }), used);
-        if (person) {
+        var person = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
+        if (person && !isLectureText(person.text, 'people')) {
           lines.push({
             kind: 'people',
-            age: null,
-            text: fill(person.text, birthYear),
+            age: Math.min(ageAtDeath - 1, besideAge + 3),
+            text: fill(person.text, birthYear + besideAge),
             credibility: person.credibility,
             source: person.source,
             approx: person.approx,
@@ -875,16 +958,19 @@
       }
     });
 
-    /* 按年龄排：生在前、终在后，中间同龄按插入序 */
+    /* 按年龄排：章回略早于同龄正文；世界／真人贴在该年龄旁，不再甩到篇末讲义位 */
     life.lines.sort(function (a, b) {
       var rank = function (ln) {
         if (ln.kind === 'birth') return -1;
         if (ln.kind === 'death') return 1000;
-        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'imprint') return 900;
+        if (ln.kind === 'imprint') return 980;
+        if (ln.kind === 'arc') return (ln.age == null ? 500 : ln.age) - 0.15;
+        if (ln.kind === 'world' || ln.kind === 'people') {
+          return ln.age == null ? 900 : ln.age + 0.25;
+        }
         return ln.age == null ? 500 : ln.age;
       };
-      var d = rank(a) - rank(b);
-      return d;
+      return rank(a) - rank(b);
     });
 
     return life;
@@ -923,7 +1009,11 @@
         var rank = function (ln) {
           if (ln.kind === 'birth') return -1;
           if (ln.kind === 'death') return 1000;
-          if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'imprint') return 900;
+          if (ln.kind === 'imprint') return 980;
+          if (ln.kind === 'arc') return (ln.age == null ? 500 : ln.age) - 0.15;
+          if (ln.kind === 'world' || ln.kind === 'people') {
+            return ln.age == null ? 900 : ln.age + 0.25;
+          }
           return ln.age == null ? 500 : ln.age;
         };
         return rank(a) - rank(b);
@@ -978,6 +1068,68 @@
       endReason: null,
       startYear: startYear
     };
+  }
+
+  function serializeOpenChoice(oc) {
+    if (!oc) return null;
+    return {
+      id: oc.id,
+      age: oc.age,
+      prompt: oc.prompt,
+      options: (oc.options || []).map(function (o) {
+        return {
+          id: o.id,
+          text: o.text,
+          consequence: o.consequence,
+          tags: o.tags || []
+        };
+      }),
+      _raw: oc._raw ? { id: oc._raw.id, recap: oc._raw.recap || null, text: oc._raw.text || oc.prompt } : { id: oc.id, recap: null, text: oc.prompt }
+    };
+  }
+
+  function serializeState(state) {
+    return {
+      v: 2,
+      seed: state.seed,
+      startYear: state.startYear,
+      yearCursor: state.yearCursor,
+      ended: !!state.ended,
+      endReason: state.endReason || null,
+      imprints: state.imprints || {},
+      usedContentIds: state.usedContentIds || {},
+      usedContentTexts: state.usedContentTexts || {},
+      rngState: state.rng && state.rng.getState ? state.rng.getState() : 0,
+      lives: (state.lives || []).map(function (life) {
+        var copy = {};
+        Object.keys(life).forEach(function (k) {
+          if (k === 'openChoice' || k === 'openChoiceQueue') return;
+          copy[k] = life[k];
+        });
+        copy.openChoice = serializeOpenChoice(life.openChoice);
+        copy.openChoiceQueue = (life.openChoiceQueue || []).map(serializeOpenChoice);
+        return copy;
+      })
+    };
+  }
+
+  function deserializeState(data) {
+    if (!data || data.v == null) throw new Error('bad save');
+    var state = createState({ seed: data.seed, startYear: data.startYear });
+    if (state.rng.setState && data.rngState != null) state.rng.setState(data.rngState);
+    state.yearCursor = data.yearCursor != null ? data.yearCursor : state.yearCursor;
+    state.ended = !!data.ended;
+    state.endReason = data.endReason || null;
+    state.imprints = data.imprints || {};
+    state.usedContentIds = data.usedContentIds || {};
+    state.usedContentTexts = data.usedContentTexts || {};
+    state.lives = (data.lives || []).map(function (life) {
+      var L = Object.assign({}, life);
+      L.openChoice = life.openChoice || null;
+      L.openChoiceQueue = life.openChoiceQueue || (life.openChoice ? [life.openChoice] : null);
+      return L;
+    });
+    return state;
   }
 
   function nextLife(state, opts) {
@@ -1114,6 +1266,8 @@
     segmentForYear: segmentForYear,
     regionsForYear: regionsForYear,
     createState: createState,
+    serializeState: serializeState,
+    deserializeState: deserializeState,
     nextLife: nextLife,
     resolveChoice: resolveChoice,
     endNow: endNow,
@@ -1122,6 +1276,7 @@
     diagnose: diagnose,
     hasWriting: hasWriting,
     fillSlots: fillSlots,
-    stripEndPunct: stripEndPunct
+    stripEndPunct: stripEndPunct,
+    isLectureText: isLectureText
   };
 });

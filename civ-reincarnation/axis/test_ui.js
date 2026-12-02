@@ -75,6 +75,19 @@ while (!st.ended && g < 80) {
 }
 if (!foundDual) ok('本种子未抽到双抉长命（不强制）');
 
+/* 中局进度序列化 */
+st = Eng.createState({ seed: 99 });
+l = Eng.nextLife(st, { deferChoice: true });
+var hops = 0;
+while (l && l.infantOnly && hops < 20) {
+  l = Eng.nextLife(st, { deferChoice: true });
+  hops++;
+}
+var blob = Eng.serializeState(st);
+var st2 = Eng.deserializeState(blob);
+if (st2.seed !== 99 || st2.lives.length !== st.lives.length) fail('UI 语义：进度序列化失败');
+else ok('中局进度可序列化 lives=' + st2.lives.length);
+
 /* 重新从文明之初 */
 st = Eng.createState({ seed: 11, startYear: Eng.META.axisStart });
 l = Eng.nextLife(st);

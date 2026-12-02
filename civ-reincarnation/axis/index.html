@@ -86,10 +86,17 @@
     }
     .life h2 { font-size: 1.1rem; margin: 0 0 0.75rem; font-weight: 600; }
     .lines { list-style: none; padding: 0; margin: 0; }
-    .lines li { padding: 0.4rem 0; line-height: 1.75; border-bottom: 1px dashed #e6dece; }
+    .lines li { padding: 0.45rem 0; line-height: 1.8; border-bottom: 1px dashed #e6dece; opacity: 0; transform: translateY(6px); transition: opacity 280ms ease, transform 280ms ease; }
+    .lines li.show { opacity: 1; transform: none; }
     .lines li:last-child { border-bottom: 0; }
+    .lines li.arc-line { border-bottom: 0; padding-top: 0.85rem; color: var(--accent); font-style: italic; }
+    .lines li.arc-line .tag { display: none; }
     .tag { display: inline-block; font-size: 0.75rem; color: var(--accent); margin-right: 0.35rem; }
     .age { font-size: 0.75rem; color: var(--muted); margin-right: 0.35rem; }
+    .dwell-skip {
+      margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--muted);
+      border: 0; background: none; text-decoration: underline; padding: 0; cursor: pointer;
+    }
     .source { font-size: 0.8rem; color: var(--muted); margin-top: 0.75rem; }
     #recap { display: none; }
     #recap.show { display: block; }
@@ -164,7 +171,7 @@
         <button id="btn-copy" type="button">复制本局链接</button>
       </div>
     </div>
-    <p class="hint" id="share-hint" style="margin-top:0">链接只记住种子与开局年；进度不自动保存，收束后才会写入本机回顾。</p>
+    <p class="hint" id="share-hint" style="margin-top:0">链接记住种子与开局年；本机还会自动保存中局进度，刷新可接着读。收束后另写入回顾列表。</p>
 
     <div id="lives"></div>
 
@@ -205,7 +212,9 @@
       var state = null;
       var KEEP_EXPANDED = 3;
       var HIST_KEY = 'civ-reincarnation-runs-v1';
+      var SAVE_KEY = 'civ-reincarnation-progress-v2';
       var busy = false;
+      var dwellToken = 0;
 
       function $(id) { return document.getElementById(id); }
 
@@ -220,6 +229,7 @@
           var start = Number(q.get('start'));
           if (!isNaN(start)) opts.startYear = start;
         }
+        if (q.get('fresh') === '1') opts.fresh = true;
         return opts;
       }
 
@@ -229,6 +239,25 @@
         q.set('seed', String(state.seed));
         if (state.startYear !== Eng.META.axisStart) q.set('start', String(state.startYear));
         history.replaceState(null, '', location.pathname + '?' + q.toString() + location.hash);
+      }
+
+      function saveProgress() {
+        if (!state) return;
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(Eng.serializeState(state)));
+        } catch (e) { /* ignore quota */ }
+      }
+
+      function clearProgress() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      }
+
+      function loadProgress() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (e) { return null; }
       }
 
       function toast(msg) {
@@ -292,8 +321,41 @@
         $('lives').appendChild(strip);
       }
 
-      function renderLife(life, opts) {
+      function lineNode(ln, opts) {
         opts = opts || {};
+        var li = document.createElement('li');
+        if (ln.kind === 'arc') li.className = 'arc-line';
+        var label = {
+          birth: '生', childhood: '幼', child: '幼', infant: '幼', daily: '常', adult: '常',
+          family: '家', festival: '节', illness: '疾', old: '老', warm: '暖',
+          world: '世', people: '人', choice: '抉', death: '终', imprint: '印', arc: '章'
+        }[ln.kind] || '';
+        var age = (ln.age != null && ln.kind !== 'birth' && ln.kind !== 'arc')
+          ? ('<span class="age">' + ln.age + '岁</span>') : '';
+        li.innerHTML = (label ? '<span class="tag">[' + label + ']</span>' : '') + age + escapeHtml(ln.text);
+        if (ln.kind === 'choice' && ln.prompt) {
+          li.innerHTML += '<div class="source">当时：' + escapeHtml(ln.prompt) + '</div>';
+        }
+        if (ln.source) {
+          li.innerHTML += '<div class="source">出处：' + escapeHtml(ln.source) + '</div>';
+        } else if (ln.approx && (ln.credibility === 'approx' || ln.kind === 'world' || ln.kind === 'people')) {
+          li.innerHTML += '<div class="source">约：' + escapeHtml(ln.approx.range || '') +
+            ' · 依据：' + escapeHtml(ln.approx.basis || '') + '</div>';
+        } else if (ln.credibility === 'modeled' && !ln.beside) {
+          li.innerHTML += '<div class="source">建模估算，非史料原文</div>';
+        }
+        if (opts.instant) li.classList.add('show');
+        return li;
+      }
+
+      function dwellDelayFor(ln) {
+        if (ln.kind === 'arc') return 720;
+        if (ln.kind === 'warm' || ln.kind === 'world' || ln.kind === 'people') return 560;
+        if (ln.kind === 'choice' || ln.kind === 'death') return 480;
+        return 380;
+      }
+
+      function renderLifeShell(life) {
         var el = document.createElement('article');
         el.className = 'life';
         el.id = 'life-' + life.index;
@@ -310,54 +372,64 @@
           '<ul class="lines"></ul>' +
           '<p class="source">' + writingNote + ' · 寿命抽样：' + escapeHtml(life.mortalityCredibility) +
           '（' + escapeHtml(life.mortalityBasis) + '）</p>';
-        var ul = el.querySelector('.lines');
-        life.lines.forEach(function (ln) {
-          ul.appendChild(lineNode(ln));
-        });
         el.addEventListener('click', function () {
           if (el.classList.contains('compact')) el.classList.remove('compact');
         });
         $('lives').appendChild(el);
-        if (!opts.skipCompact) compactOlder();
-        if (!opts.quiet && life.index === 1) {
-          /* 首世：滚到卡片，但不把标题顶出视口 */
-          try { window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' }); } catch (e) {}
-        } else if (!opts.quiet) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
         return el;
       }
 
-      function lineNode(ln) {
-        var li = document.createElement('li');
-        var label = {
-          birth: '生', childhood: '幼', child: '幼', infant: '幼', daily: '常', adult: '常',
-          family: '家', festival: '节', illness: '疾', old: '老', warm: '暖',
-          world: '世', people: '人', choice: '抉', death: '终', imprint: '印'
-        }[ln.kind] || '';
-        var age = (ln.age != null && ln.kind !== 'birth' && ln.kind !== 'world' && ln.kind !== 'people')
-          ? ('<span class="age">' + ln.age + '岁</span>') : '';
-        li.innerHTML = (label ? '<span class="tag">[' + label + ']</span>' : '') + age + escapeHtml(ln.text);
-        if (ln.kind === 'choice' && ln.prompt) {
-          li.innerHTML += '<div class="source">当时：' + escapeHtml(ln.prompt) + '</div>';
+      async function revealLines(el, lines, opts) {
+        opts = opts || {};
+        var ul = el.querySelector('.lines');
+        var token = ++dwellToken;
+        var skip = false;
+        var skipBtn = null;
+        if (!opts.instant && lines.length > 4) {
+          skipBtn = document.createElement('button');
+          skipBtn.type = 'button';
+          skipBtn.className = 'dwell-skip';
+          skipBtn.textContent = '加快读完这一世';
+          skipBtn.onclick = function () { skip = true; };
+          el.insertBefore(skipBtn, el.querySelector('.source'));
         }
-        if (ln.source) {
-          li.innerHTML += '<div class="source">出处：' + escapeHtml(ln.source) + '</div>';
-        } else if (ln.approx && (ln.credibility === 'approx' || ln.kind === 'world' || ln.kind === 'people')) {
-          li.innerHTML += '<div class="source">约：' + escapeHtml(ln.approx.range || '') +
-            ' · 依据：' + escapeHtml(ln.approx.basis || '') + '</div>';
-        } else if (ln.credibility === 'modeled') {
-          li.innerHTML += '<div class="source">建模估算，非史料原文</div>';
+        var i;
+        for (i = 0; i < lines.length; i++) {
+          if (token !== dwellToken) return;
+          var li = lineNode(lines[i], { instant: !!opts.instant });
+          ul.appendChild(li);
+          if (opts.instant) {
+            li.classList.add('show');
+          } else {
+            /* eslint-disable no-loop-func */
+            await sleep(16);
+            li.classList.add('show');
+            var wait = skip ? 40 : dwellDelayFor(lines[i]);
+            await sleep(wait);
+          }
         }
-        return li;
+        if (skipBtn && skipBtn.parentNode) skipBtn.parentNode.removeChild(skipBtn);
+      }
+
+      async function renderLife(life, opts) {
+        opts = opts || {};
+        var el = renderLifeShell(life);
+        if (!opts.skipCompact) compactOlder();
+        if (!opts.quiet && life.index === 1) {
+          try { window.scrollTo(0, 0); } catch (e) {}
+        } else if (!opts.quiet) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        await revealLines(el, life.lines, { instant: !!opts.quiet || !!opts.instant });
+        return el;
       }
 
       function refreshLifeCard(life) {
         var el = $('life-' + life.index);
-        if (!el) return renderLife(life);
+        if (!el) return renderLife(life, { instant: true });
         var ul = el.querySelector('.lines');
         ul.innerHTML = '';
-        life.lines.forEach(function (ln) { ul.appendChild(lineNode(ln)); });
+        life.lines.forEach(function (ln) { ul.appendChild(lineNode(ln, { instant: true })); });
         el.classList.remove('compact');
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
@@ -378,6 +450,7 @@
           b.textContent = opt.text;
           b.onclick = function () {
             Eng.resolveChoice(state, opt.id);
+            saveProgress();
             refreshLifeCard(life);
             updateStatus();
             if (life.openChoice && !life.complete) {
@@ -388,6 +461,7 @@
             busy = false;
             setEnded(state.ended);
             if (state.ended) showRecap();
+            else saveProgress();
           };
           box.appendChild(b);
         });
@@ -416,11 +490,11 @@
           break;
         }
         if (flashes.length) {
-          /* 短命世只掠过条，不堆空壳卡片 */
           renderFlashStrip(flashes);
-          await sleep(Math.min(700, 220 + flashes.length * 35));
+          await sleep(Math.min(900, 280 + flashes.length * 40));
         }
         updateStatus();
+        saveProgress();
         if (!life) {
           busy = false;
           showRecap();
@@ -428,8 +502,9 @@
           return;
         }
         if (!life.infantOnly) {
-          renderLife(life);
+          await renderLife(life);
           updateStatus();
+          saveProgress();
           if (life.openChoice) {
             showChoice(life);
             return;
@@ -438,6 +513,7 @@
         busy = false;
         setEnded(state.ended);
         if (state.ended) showRecap();
+        else saveProgress();
       }
 
       function saveHistory() {
@@ -517,6 +593,7 @@
           : '本局正文里亮出的出处不多；虚线表示年月皆为生成值。';
         compactOlder();
         saveHistory();
+        clearProgress();
       }
 
       function drawChart(r) {
@@ -539,11 +616,13 @@
 
       function fresh(opts) {
         busy = false;
+        dwellToken++;
         $('choice-modal').classList.remove('show');
         state = Eng.createState(opts || {});
         $('lives').innerHTML = '';
         $('recap').classList.remove('show');
         $('recap-sources').innerHTML = '';
+        clearProgress();
         syncUrl();
         updateStatus();
         setEnded(false);
@@ -551,9 +630,42 @@
         playNext();
       }
 
+      async function resumeFromSave(data) {
+        busy = true;
+        dwellToken++;
+        $('choice-modal').classList.remove('show');
+        state = Eng.deserializeState(data);
+        $('lives').innerHTML = '';
+        $('recap').classList.remove('show');
+        $('recap-sources').innerHTML = '';
+        syncUrl();
+        updateStatus();
+        setEnded(!!state.ended);
+        var i;
+        for (i = 0; i < state.lives.length; i++) {
+          var life = state.lives[i];
+          if (life.infantOnly) {
+            renderFlashStrip([life]);
+          } else {
+            await renderLife(life, { instant: true, quiet: i < state.lives.length - 1, skipCompact: true });
+          }
+        }
+        compactOlder();
+        busy = false;
+        if (state.ended) {
+          showRecap();
+          return;
+        }
+        var last = state.lives[state.lives.length - 1];
+        if (last && last.openChoice && !last.complete) {
+          showChoice(last);
+        }
+        toast('已恢复中局进度');
+      }
+
       function confirmAbandon(thenFresh) {
         if (state && state.lives && state.lives.length && !state.ended) {
-          if (!window.confirm('当前进度尚未收束写入回顾。确定另开？链接只会记住种子与开局年。')) return;
+          if (!window.confirm('将丢弃本机中局进度并另开。确定？')) return;
           try { saveHistory(); } catch (e) {}
         }
         thenFresh();
@@ -597,7 +709,7 @@
               renderFlashStrip(flashBuf);
               flashBuf = [];
             }
-            renderLife(life, { quiet: true, skipCompact: true });
+            await renderLife(life, { quiet: true, skipCompact: true });
           }
           guard++;
         }
@@ -641,11 +753,24 @@
         fresh: fresh,
         getState: function () { return state; },
         next: playNext,
+        saveProgress: saveProgress,
         Eng: Eng
       };
 
       renderHistory();
-      fresh(parseBoot());
+      (function boot() {
+        var opts = parseBoot();
+        var saved = opts.fresh ? null : loadProgress();
+        if (saved && saved.lives && saved.lives.length) {
+          var seedOk = opts.seed == null || saved.seed === opts.seed;
+          var startOk = opts.startYear == null || saved.startYear === opts.startYear;
+          if (seedOk && startOk && !saved.ended) {
+            resumeFromSave(saved);
+            return;
+          }
+        }
+        fresh(opts);
+      })();
     })();
   </script>
 </body>
