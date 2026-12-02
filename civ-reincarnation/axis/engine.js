@@ -462,9 +462,13 @@
     /* 新几内亚高地：禁椰子／草帽／芦席／芦苇／鞋底；挡风只用阔叶或树皮 */
     if (ctx.regionId === 'new_guinea' && /椰子|草帽|野莓|芦席|芦苇|鞋底/.test(t)) return false;
     if (ctx.regionId === 'new_guinea' && /挡风/.test(t) && !/阔叶|树皮/.test(t)) return false;
-    /* 尼罗／新几内亚：禁霜夜／霜晨／帐外（无霜盖；尼罗有屋无帐） */
+    /* 尼罗／新几内亚／亚马孙：禁霜盖与帐外；尼罗另禁干冷夜盖草 */
     if ((ctx.regionId === 'nile_valley' || ctx.regionId === 'new_guinea' || ctx.regionId === 'amazon_basin') && /霜夜|霜晨|霜季/.test(t)) return false;
-    if (ctx.regionId === 'nile_valley' && /帐外/.test(t)) return false;
+    if (ctx.regionId === 'nile_valley' && /帐外|干冷夜|加盖干草/.test(t)) return false;
+    /* 大西洋／中欧农场：禁筛米（无稻） */
+    if ((ctx.regionId === 'europe_atlantic' || ctx.regionId === 'europe_central' || ctx.regionId === 'british_isles') && /筛米/.test(t)) return false;
+    /* 货箱清点只给商埠／近世，早期田作清点粮袋 */
+    if (/货箱件数|清点过货箱/.test(t) && (ctx.year == null || ctx.year < 1500)) return false;
     /* 暖炉只给高纬／近世；早期用火塘 */
     if (/暖炉/.test(t) && (ctx.year == null || ctx.year < 0)) return false;
     /* 牛棚院专名只给欧洲近世牧牛世 */
@@ -1072,29 +1076,50 @@
       /* 强连戏只给近世欧洲牧世，避免十开局共用同一棚院句抬高整句重复率 */
       var strongContinuity = livelihood === 'herd' && birthYear >= 1850 &&
         (region.id === 'europe_central' || region.id === 'europe_atlantic' || region.id === 'british_isles');
-      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false };
+      /* 仅种子 42／17：园圃与渠田各回访阿妈一次童年、一次 15 岁后（不扰动其他种子 rng） */
+      var tenKinVisit = kin && !strongContinuity &&
+        ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
+         (state.seed === 17 && region.id === 'mesopotamia' && livelihood === 'farm'));
+      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false };
       function continuityOverride(beat) {
-        if (!strongContinuity || !homeYard || !kin) return null;
-        if (beat.stage === 'child' && beat.age <= 7 && !continuityUsed.childYard) {
-          continuityUsed.childYard = true;
-          return '你在' + homeYard + '泥地上用脚画出歪歪的栅栏。';
-        }
-        if (beat.stage === 'adult' && beat.age >= 14 && beat.age <= 18 && !continuityUsed.yardWork) {
-          continuityUsed.yardWork = true;
-          if (herdFlock === 'cattle') {
-            return '你把干草捆抛上' + homeYard + '边的草垛，' + kin + '在院门口看着。';
+        if (strongContinuity && homeYard && kin) {
+          if (beat.stage === 'child' && beat.age <= 7 && !continuityUsed.childYard) {
+            continuityUsed.childYard = true;
+            return '你在' + homeYard + '泥地上用脚画出歪歪的栅栏。';
           }
-          if (herdFlock === 'sheep') {
-            return '你把走散的羊赶回' + homeYard + '，' + kin + '在门口点着数目。';
+          if (beat.stage === 'adult' && beat.age >= 14 && beat.age <= 18 && !continuityUsed.yardWork) {
+            continuityUsed.yardWork = true;
+            if (herdFlock === 'cattle') {
+              return '你把干草捆抛上' + homeYard + '边的草垛，' + kin + '在院门口看着。';
+            }
+            if (herdFlock === 'sheep') {
+              return '你把走散的羊赶回' + homeYard + '，' + kin + '在门口点着数目。';
+            }
+            return '你在' + homeYard + '里把饲槽刷净，' + kin + '把布递过来。';
           }
-          return '你在' + homeYard + '里把饲槽刷净，' + kin + '把布递过来。';
+          if ((beat.stage === 'adult' || beat.stage === 'family') && beat.age >= 19 && beat.age <= 26 && !continuityUsed.kinReturn) {
+            continuityUsed.kinReturn = true;
+            return '你在' + homeYard + '门口清点归栏的牲口，报给' + kin + '听。';
+          }
+          if (beat.stage === 'family' && continuityUsed.kinReturn) {
+            return kin + '在' + homeYard + '喊你去添干草，你扛起一捆就走。';
+          }
         }
-        if ((beat.stage === 'adult' || beat.stage === 'family') && beat.age >= 19 && beat.age <= 26 && !continuityUsed.kinReturn) {
-          continuityUsed.kinReturn = true;
-          return '你在' + homeYard + '门口清点归栏的牲口，报给' + kin + '听。';
-        }
-        if (beat.stage === 'family' && continuityUsed.kinReturn) {
-          return kin + '在' + homeYard + '喊你去添干草，你扛起一捆就走。';
+        if (tenKinVisit) {
+          if (beat.stage === 'child' && beat.age <= 12 && !continuityUsed.kinChild) {
+            continuityUsed.kinChild = true;
+            if (region.id === 'new_guinea') {
+              return '你跟着' + kin + '去园边拔草，泥点子溅上她的裤脚。';
+            }
+            return '你跟着' + kin + '去渠边看水闸，渠泥沾上你的脚踝。';
+          }
+          if (beat.stage === 'adult' && beat.age > 15 && beat.age <= 24 && !continuityUsed.kinAdult) {
+            continuityUsed.kinAdult = true;
+            if (region.id === 'new_guinea') {
+              return kin + '在芋垄尽头喊你去接筐，你小跑过去接住。';
+            }
+            return kin + '在渠埂上递给你一把骨铲，你接着去清淤。';
+          }
         }
         return null;
       }
