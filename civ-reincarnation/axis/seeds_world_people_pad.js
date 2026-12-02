@@ -2,12 +2,13 @@
 'use strict';
 
 function approx(text, range, basis, recap, zones) {
-  var o = { text: text, credibility: 'approx', approx: { range: range, basis: basis }, recap: recap || text.slice(0, 16) };
+  var o = { text: text, credibility: 'approx', approx: { range: range, basis: basis } };
+  if (recap) o.recap = recap;
   if (zones && zones.length) o.when = { zones: zones };
   return o;
 }
 function personApprox(text, range, basis, zones) {
-  var o = { text: text, credibility: 'approx', approx: { range: range, basis: basis }, recap: '传闻中的人' };
+  var o = { text: text, credibility: 'approx', approx: { range: range, basis: basis } };
   if (zones && zones.length) o.when = { zones: zones };
   return o;
 }

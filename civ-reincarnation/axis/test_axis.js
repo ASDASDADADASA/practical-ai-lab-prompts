@@ -352,7 +352,10 @@ for (var seedF = 1; seedF <= 40; seedF++) {
       }
     });
     (life.recapBits || []).forEach(function (b) {
-      if (/[，、]$/.test(b) || /(把最后一口|被选去远|被咬开)$/.test(b)) truncBit++;
+      if (/[，、。；;]/.test(b) || /(把最后一口|被选去远|被咬开)$/.test(b) ||
+          (/[的地得把在去了与和比里]$/.test(b) && b.length >= 5) || b.length > 10) {
+        truncBit++;
+      }
     });
   });
 }

@@ -297,10 +297,11 @@
 
   function cleanRecapBit(bit) {
     bit = String(bit || '').replace(/[，、。．.!！？?\s]+$/g, '').trim();
-    if (!bit || bit.length < 2 || bit.length > 12) return '';
-    /* 半截印记：以连词／动词尾巴收束的不要进回顾 */
-    if (/(把最后一口|被选去远|被咬开|要把|去远)$/.test(bit)) return '';
-    if (/[的地得把在去了与和]$/.test(bit) && bit.length >= 6) return '';
+    if (!bit || bit.length < 2 || bit.length > 10) return '';
+    /* 半截散文／带逗号的切片不得进印记 */
+    if (/[，、。；;]/.test(bit)) return '';
+    if (/(把最后一口|被选去远|被咬开|要把|去远|陶瓮里|铁渣堆|葡萄园)$/.test(bit)) return '';
+    if (/[的地得把在去了与和比里]$/.test(bit) && bit.length >= 5) return '';
     if (/^(一点暖|普通的一日|寻常一日|传闻中的人|童年一刻|幼时一瞬|一点温|旧物)$/.test(bit)) return '';
     return bit;
   }

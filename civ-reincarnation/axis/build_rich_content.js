@@ -39,22 +39,24 @@ function scrub(arr) {
 }
 
 function approx(text, range, basis, recap, zones) {
-  var o = { text: text, credibility: 'approx', approx: { range: range, basis: basis }, recap: recap || text.slice(0, 16) };
+  var o = { text: text, credibility: 'approx', approx: { range: range, basis: basis } };
+  if (recap) o.recap = recap;
   if (zones && zones.length) o.when = { zones: zones };
   return o;
 }
 function fact(text, source, recap, zones) {
-  var o = { text: text, credibility: 'fact', source: source, recap: recap || text.slice(0, 16) };
+  var o = { text: text, credibility: 'fact', source: source };
+  if (recap) o.recap = recap;
   if (zones && zones.length) o.when = { zones: zones };
   return o;
 }
 function personApprox(text, range, basis, zones) {
-  var o = { text: text, credibility: 'approx', approx: { range: range, basis: basis }, recap: '传闻中的人' };
+  var o = { text: text, credibility: 'approx', approx: { range: range, basis: basis } };
   if (zones && zones.length) o.when = { zones: zones };
   return o;
 }
 function personFact(text, source, zones) {
-  var o = { text: text, credibility: 'fact', source: source, recap: text.slice(0, 12) };
+  var o = { text: text, credibility: 'fact', source: source };
   if (zones && zones.length) o.when = { zones: zones };
   return o;
 }
@@ -632,7 +634,7 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     }
     var wi = 0;
     while (haveW < needW && wi < srcW.length) {
-      world.push(ensureZones(approx(srcW[wi], seg.label + '年代宽估', '分区社会史常识（非单点年表）', srcW[wi].slice(0, 12), [z])));
+      world.push(ensureZones(approx(srcW[wi], seg.label + '年代宽估', '分区社会史常识（非单点年表）', null, [z])));
       world[world.length - 1].id = sid + '_world_' + String(world.length).padStart(2, '0');
       haveW++;
       wi++;
@@ -676,7 +678,7 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   var wfi = 0;
   while (world.length < 18 && wfi < worldFill.length) {
     var wf = worldFill[wfi];
-    world.push(approx(seg.label + '年间，' + wf.t, '本段年代宽估', '社会史常见机制（非单点年表）', wf.t.slice(0, 12), wf.z));
+    world.push(approx(seg.label + '年间，' + wf.t, '本段年代宽估', '社会史常见机制（非单点年表）', null, wf.z));
     world[world.length - 1].id = sid + '_world_' + String(world.length).padStart(2, '0');
     wfi++;
   }
