@@ -627,7 +627,7 @@ function rewriteWorldScene(text, salt) {
       var out = catalog[i][1];
       /* 同场景微差：用盐值在专属句与原文间切换，绝不串到别的时代条目 */
       if ((Math.abs(salt|0) % 2) === 1) out = t.replace(/[。．]+$/g, '');
-      if ((Math.abs(salt|0) % 5) === 2 && /你把/.test(out)) out = out.replace(/你把/, '你侧身把');
+      if ((Math.abs(salt|0) % 5) === 2 && /你把/.test(out)) out = out.replace(/你把/, '你按住');
       if ((Math.abs(salt|0) % 5) === 3 && /你看见/.test(out)) out = out.replace(/你看见/, '你眯眼看见');
       if ((Math.abs(salt|0) % 5) === 4 && /你听/.test(out)) out = out.replace(/你听/, '你侧耳听');
       if (!/[。？！]$/.test(out)) out += '。';
@@ -639,7 +639,7 @@ function rewriteWorldScene(text, salt) {
     return null;
   }
   var generics = [
-    function (s) { return /你把/.test(s) ? s.replace(/你把/, '你侧身把') : null; },
+    function (s) { return /你把/.test(s) ? s.replace(/你把/, '你按住') : null; },
     function (s) { return /你看见/.test(s) ? s.replace(/你看见/, '你眯眼看见') : (/你瞥见/.test(s) ? s.replace(/你瞥见/, '你抬头瞥见') : null); },
     function (s) { return /夜里/.test(s) ? s.replace(/夜里/, '黎明前') : null; },
     function (s) { return /你听/.test(s) ? s.replace(/你听/, '你侧耳听') : null; },
