@@ -340,7 +340,8 @@
   var SAIL_ISLAND_MARK = /帆角|信风|救漂葫芦|舷外|环礁|晒鱼|潮退|救漂|出海的人把帆|迎来的信风/;
   var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽|收菜|垄间|垄上|菜畦|麦秸|粪筐|谷壳|谷子|田垄|稻田|麦田|拔萝卜|浸种|豆荚|畦宽|犁铧/;
   var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
-  var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉|收菜|垄间|菜畦/;
+  /* 极地禁温带物象：树洞／竹桑蝉／瓜果田园等 */
+  var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉|收菜|垄间|菜畦|树洞|干涸的树|竹林|梅雨|蝉鸣|柳树|桃树|杏花|禾苗|藤蔓|竹笛|木勺敲|菜叶|花盆|萝卜|麦田|稻穗|桑叶|葡萄园|竹马|私塾/;
   var EAST_ZONE = { east_asia: 1, se_asia: 1 };
   var SAIL_ZONE = { pacific: 1, oceania: 1, se_asia: 1 };
   var NON_EAST_ZONE = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1, europe: 1 };
@@ -915,6 +916,7 @@
             used, 'adult'
           )
           : null;
+        /* 无 choiceEcho 运行时回退：缺 residue 就不发明胶水句 */
         if (resItem && resItem.residue) {
           var resText = fill(resItem.text, birthYear + followAge);
           if (ctxBase.runUsedText && resText) ctxBase.runUsedText[resText] = true;
@@ -923,19 +925,6 @@
             stage: 'adult', fromChoice: true, residue: true, echo: true
           });
           noteItem(resItem);
-        } else {
-          var echoList = TEMPLATES.choiceEcho || [];
-          var cons = (life._midChoice && life._midChoice.consequence) || '那天的结果';
-          var rawEcho = echoList.length ? pick(rng, echoList) : '';
-          rawEcho = String(rawEcho || '').replace(/\{抉择余波\}/g, cons);
-          var changed = rawEcho ? fill(rawEcho, birthYear + followAge) : '';
-          if (changed) {
-            if (ctxBase.runUsedText) ctxBase.runUsedText[changed] = true;
-            lines.push({
-              kind: 'daily', age: followAge, text: changed,
-              echo: true, fromChoice: true
-            });
-          }
         }
         /* 再补一拍：有标签时优先余波 */
         if (life.tags && life.tags.length) {
@@ -1093,17 +1082,8 @@
         var rBit = cleanRecapBit(resItem.recap);
         if (rBit && life.recapBits.indexOf(rBit) < 0) life.recapBits.push(rBit);
       }
-    } else {
-      var echoList = TEMPLATES.choiceEcho || [];
-      var cons = (life._midChoice && life._midChoice.consequence) || '那天的结果';
-      var rawEcho = echoList.length ? pick(rng, echoList) : '';
-      rawEcho = String(rawEcho || '').replace(/\{抉择余波\}/g, cons);
-      var echo = rawEcho ? fill(rawEcho, birthYear + followAge) : '';
-      if (echo) {
-        if (ctxBase.runUsedText) ctxBase.runUsedText[echo] = true;
-        life.lines.push({ kind: 'daily', age: followAge, text: echo, echo: true, fromChoice: true });
-      }
     }
+    /* 无 choiceEcho 运行时回退 */
 
     var late = life._latePlan || [];
     var li;

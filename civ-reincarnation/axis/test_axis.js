@@ -474,9 +474,11 @@ info('童年／早期语气坏点 ' + toneBad);
 if (toneBad) fail('童年／早期语气仍薄');
 else ok('童年／早期语气无明显串味');
 
-/* 极地／短命渔猎：禁止农田童年串味（收菜／垄间等） */
+/* 极地／短命渔猎：禁止农田童年串味；极地另禁温带物象（树洞等） */
 var ARCTIC_FARM_LEAK = /收菜|垄间|垄上|菜畦|田埂|麦秸|粪筐|谷种|扬谷|田头|豆荚|稻田|麦田|拔萝卜|浸种/;
+var ARCTIC_TEMPERATE_LEAK = /树洞|干涸的树|竹林|梅雨|蝉鸣|柳树|桃树|杏花|禾苗|藤蔓|竹笛|菜叶|花盆|萝卜|麦田|稻穗|桑叶|葡萄园|草帽|浆果|豇豆|蒜瓣/;
 var arcticFarmLeaks = 0;
+var arcticTempLeaks = 0;
 for (var seedF = 1; seedF <= 60; seedF++) {
   var stF = Eng.createState({ seed: seedF });
   Eng.runToModern(stF, 400);
@@ -492,12 +494,18 @@ for (var seedF = 1; seedF <= 60; seedF++) {
         arcticFarmLeaks++;
         fail('极地／短命野味农田串味 @' + life.regionLabel + '/' + life.livelihood + ' seed=' + seedF + ' 「' + ln.text.slice(0, 28) + '」');
       }
+      if (arctic && ARCTIC_TEMPERATE_LEAK.test(ln.text)) {
+        arcticTempLeaks++;
+        fail('极地温带物象串味 @' + life.regionLabel + ' seed=' + seedF + ' 「' + ln.text.slice(0, 28) + '」');
+      }
     });
   });
 }
-info('极地／短命农田串味 ' + arcticFarmLeaks);
+info('极地／短命农田串味 ' + arcticFarmLeaks + '；极地温带物象 ' + arcticTempLeaks);
 if (arcticFarmLeaks) fail('极地／短命世仍泄漏农田句');
 else ok('极地／短命世无农田童年串味');
+if (arcticTempLeaks) fail('极地仍泄漏温带物象');
+else ok('极地无温带物象串味');
 
 /* 抉择小说度：提示够长、三项后果互异、长命世常有 ≥1 记 */
 var choiceShort = 0;
