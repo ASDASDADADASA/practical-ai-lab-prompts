@@ -30,6 +30,14 @@ function asLivedBeside(text) {
   }
   return null;
 }
+
+/* 真人句必须已是「你」贴身；第三人称讲义直接丢弃，不粘贴进伪现场 */
+function asYouPeople(text) {
+  var t = String(text || '').replace(/[。．]+$/g, '').trim();
+  if (!t) return null;
+  if (!/你/.test(t)) return null;
+  return t + '。';
+}
 var eraFlavor = require('./seeds_era_flavor.js');
 var hand = require('./seeds_handcrafted.js');
 var handX = require('./seeds_handcraft_extra.js');
@@ -617,8 +625,15 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     if (world.length >= 28) return;
     world.push(ensureZones(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item)));
   });
-  var people = (PEOPLE[sid] || []).map(function (item, i) {
-    return ensureZones(Object.assign({ id: sid + '_people_' + String(i + 1).padStart(2, '0') }, item));
+  var people = [];
+  (PEOPLE[sid] || []).forEach(function (item) {
+    if (people.length >= 24) return;
+    var you = asYouPeople(item.text);
+    if (!you) return;
+    people.push(ensureZones(Object.assign({}, item, {
+      id: sid + '_people_' + String(people.length + 1).padStart(2, '0'),
+      text: you
+    })));
   });
   var pad = worldPad[sid] || { world: [], people: [] };
   pad.world.forEach(function (item) {
@@ -632,7 +647,12 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   });
   pad.people.forEach(function (item) {
     if (people.length >= 24) return;
-    people.push(ensureZones(Object.assign({ id: sid + '_people_' + String(people.length + 1).padStart(2, '0') }, item)));
+    var you = asYouPeople(item.text);
+    if (!you) return;
+    people.push(ensureZones(Object.assign({}, item, {
+      id: sid + '_people_' + String(people.length + 1).padStart(2, '0'),
+      text: you
+    })));
   });
 
   /* 分区厚库注入：每区至少若干条，压掉 global filler；late 再按段滤超前器物 */
@@ -692,7 +712,9 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     }
     var pi = 0;
     while (haveP < needP && pi < srcP.length) {
-      people.push(ensureZones(personApprox(srcP[pi], seg.label + '年代宽估', '分区无名劳动者传统', [z])));
+      var youP = asYouPeople(srcP[pi]);
+      if (!youP) { pi++; continue; }
+      people.push(ensureZones(personApprox(youP, seg.label + '年代宽估', '分区无名劳动者传统', [z])));
       people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
       haveP++;
       pi++;
@@ -711,14 +733,14 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     { t: '大事件只从耳边擦过，你仍按季节下田。', z: ['americas', 'oceania', 'arctic', 'africa'] }
   ];
   var peopleFill = [
-    { t: '守夜的人只留下一个称呼，没有姓。', z: ['americas', 'africa', 'oceania', 'arctic'] },
-    { t: '跑腿送信的人靴底磨穿，却很少进史书。', z: ['east_asia', 'europe', 'near_east', 'steppe'] },
-    { t: '会治小伤的人用草药换粮食。', z: ['americas', 'africa', 'oceania', 'se_asia'] },
-    { t: '摆渡人按水位改价，账记在木棍刻痕上。', z: ['east_asia', 'europe', 'africa', 'se_asia'] },
-    { t: '学徒把手烫出泡，师傅只教手法。', z: ['east_asia', 'near_east', 'europe', 'south_asia'] },
-    { t: '市集尾声收摊的人先收盐后收布。', z: ['africa', 'near_east', 'east_asia', 'south_asia'] },
-    { t: '译员站在两造中间，两边都盯着他的嘴。', z: ['east_asia', 'near_east', 'europe', 'steppe'] },
-    { t: '守粮的人夜里不敢睡死。', z: ['americas', 'africa', 'east_asia', 'europe'] }
+    { t: '你把守夜的火棒递给下一班，手背被火星烫了一下。', z: ['americas', 'africa', 'oceania', 'arctic'] },
+    { t: '你替人跑腿送信，靴底磨穿后把信塞进对方掌心。', z: ['east_asia', 'europe', 'near_east', 'steppe'] },
+    { t: '你用草药换半升粮，对方把伤处伸过来给你看。', z: ['americas', 'africa', 'oceania', 'se_asia'] },
+    { t: '你按水位付摆渡钱，看着船夫在木棍上又刻一道。', z: ['east_asia', 'europe', 'africa', 'se_asia'] },
+    { t: '你把手烫出的泡藏进袖里，仍跟着师傅练手法。', z: ['east_asia', 'near_east', 'europe', 'south_asia'] },
+    { t: '你收摊时先收盐后收布，秤星还没冷透。', z: ['africa', 'near_east', 'east_asia', 'south_asia'] },
+    { t: '你站在两造中间传话，两边的眼睛都钉在你嘴上。', z: ['east_asia', 'near_east', 'europe', 'steppe'] },
+    { t: '你守着粮囤不敢睡死，每隔一更起身听仓板。', z: ['americas', 'africa', 'east_asia', 'europe'] }
   ];
   var wfi = 0;
   while (world.length < 18 && wfi < worldFill.length) {

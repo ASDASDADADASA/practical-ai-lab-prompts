@@ -365,9 +365,15 @@
         var el = document.createElement('p');
         el.className = 'interlude';
         var pool = (Eng.TEMPLATES && Eng.TEMPLATES.interlude) || [
-          '这一世散了。风停了一会儿。'
+          '你搓热发僵的手指，把上一世未说完的半句话咽回去。'
         ];
-        el.textContent = pool[Math.floor(Math.random() * pool.length)];
+        if (!state.usedInterludes) state.usedInterludes = {};
+        var unused = pool.filter(function (t) { return !state.usedInterludes[t]; });
+        /* 同一局里绝不重复同一桥；池尽则跳过，不重置 */
+        if (!unused.length) return;
+        var pick = unused[Math.floor(Math.random() * unused.length)];
+        state.usedInterludes[pick] = true;
+        el.textContent = pick;
         $('lives').appendChild(el);
         await sleep(30);
         el.classList.add('show');

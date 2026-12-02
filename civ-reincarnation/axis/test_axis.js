@@ -572,8 +572,11 @@ else ok('1900 过稀局可控');
 /* 贴身世界／抉择余波；禁止 sceneContinue 胶水进入已玩世流 */
 var SCENE_GLUE_RE = /还想着刚才|顺着同一条路|方才的决定|刚才的脚印|同一缕烟|话在喉头|压在舌底|刚才碰过的东西|那件事没说完/;
 var CAPTION_WORLD_RE = /你听见——/;
+var SCAFFOLD_RESIDUE_RE = /先要穿过|成了默契的背景|你付过先要|收场仍停在|并未从门槛擦掉/;
 var glueHits = 0;
 var captionHits = 0;
+var scaffoldHits = 0;
+var peopleLectureHits = 0;
 var lectureWorld = 0;
 var worldLines = 0;
 var worldLived = 0;
@@ -588,6 +591,9 @@ for (var seedA = 1; seedA <= 30; seedA++) {
     life.lines.forEach(function (ln) {
       if (ln.link || SCENE_GLUE_RE.test(ln.text || '')) glueHits++;
       if (CAPTION_WORLD_RE.test(ln.text || '')) captionHits++;
+      if (SCAFFOLD_RESIDUE_RE.test(ln.text || '')) scaffoldHits++;
+      if (ln.kind === 'people' && Eng.isLectureText(ln.text, 'people')) peopleLectureHits++;
+      if (ln.kind === 'people' && ln.text && !/你/.test(ln.text)) peopleLectureHits++;
       if (ln.kind === 'world' || ln.kind === 'people') {
         if (Eng.isLectureText(ln.text, ln.kind)) lectureWorld++;
       }
@@ -617,13 +623,24 @@ for (var seedB = 1; seedB <= 30; seedB++) {
     });
   });
 }
-info('胶水句 ' + glueHits + '；字幕腔你听见—— ' + captionHits + '；泛worldBeside回退 ' + besideFallback + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown + '；缺residue ' + residueMissing);
+info('胶水句 ' + glueHits + '；字幕腔你听见—— ' + captionHits + '；脚手架余波 ' + scaffoldHits + '；第三人称真人 ' + peopleLectureHits + '；泛worldBeside回退 ' + besideFallback + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown + '；缺residue ' + residueMissing);
 if (glueHits > 0) fail('已玩世流仍含 sceneContinue 胶水 ' + glueHits);
 else ok('已玩世流无 sceneContinue 胶水');
 if (captionHits > 0) fail('已玩世流仍含字幕腔「你听见——」 ' + captionHits);
 else ok('已玩世流无字幕腔「你听见——」');
+if (scaffoldHits > 0) fail('已玩世流仍含脚手架余波「先要穿过」等 ' + scaffoldHits);
+else ok('已玩世流无脚手架余波帧');
+if (peopleLectureHits > 0) fail('已玩世流仍含第三人称真人讲义 ' + peopleLectureHits);
+else ok('已玩世流无第三人称真人讲义');
 if (besideFallback > 0) fail('仍有泛 worldBeside 回退 ' + besideFallback);
 else ok('无泛 worldBeside 回退');
+/* interlude 模板必须是身体「你」动作 */
+var interludes = (Eng.TEMPLATES && Eng.TEMPLATES.interlude) || [];
+var badBridge = interludes.filter(function (t) { return !/你/.test(t) || /短短一停|像换气|投胎的水声|这一世散了/.test(t); });
+if (badBridge.length) fail('interlude 仍非贴身你动作 ' + badBridge.length);
+else ok('interlude 均为贴身你动作');
+if (Eng.isLectureText('炭窑学徒一天喊不出完整句子。', 'people') !== true) fail('第三人称真人未判为讲义');
+else ok('第三人称真人判为讲义');
 if (worldLines && lectureWorld / worldLines > 0.08) fail('讲义世界层占比过高');
 else ok('世界/真人讲义感受控');
 if (worldLines && worldLived / worldLines < 0.55) fail('世界层现场句过少');
