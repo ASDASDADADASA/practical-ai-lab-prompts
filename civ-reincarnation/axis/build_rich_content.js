@@ -61,7 +61,7 @@ function personFact(text, source, zones) {
 
 function inferZones(text) {
   var hits = [];
-  if (/黄河|长江|中国|汉|唐|宋|明|清|孔子|秦|甲骨|两《唐书》|汴河|临安|景德镇|朝鲜|日本|新罗|周室|晋室|武德|贞观|安史|武帝|司马迁|东汉|三国|扫盲|下岗|传呼|网吧|核酸|外卖|骑手/.test(text)) hits.push('east_asia');
+  if (/黄河|长江|中国|汉|唐|宋|明|清|孔子|秦|甲骨|两《唐书》|汴河|临安|景德镇|朝鲜|日本|新罗|周室|晋室|武德|贞观|安史|武帝|司马迁|东汉|三国|扫盲|下岗|传呼|网吧|核酸|外卖|骑手|乾隆|绳文|鎌倉/.test(text)) hits.push('east_asia');
   if (/两河|尼罗|埃及|安纳托利亚|东地中海|西亚|希伯来|阿拉伯|伊斯兰|萨珊|阿拔斯|巴格达|香料|红海/.test(text)) hits.push('near_east');
   if (/希腊|罗马|欧洲|凯尔特|查理曼|西欧|意大利|拜占庭|基督/.test(text)) hits.push('europe');
   if (/安第斯|美洲|玛雅|亚马孙|北美|加勒比|银矿/.test(text)) hits.push('americas');
@@ -71,7 +71,40 @@ function inferZones(text) {
   if (/印度河|南亚|孔雀|印度次大陆/.test(text)) hits.push('south_asia');
   if (/北极/.test(text)) hits.push('arctic');
   if (/东南亚大陆|东南亚群岛|越南|高棉/.test(text)) hits.push('se_asia');
+  if (/环礁|舷外|椰壳|波利尼西亚/.test(text)) hits.push('pacific');
   if (!hits.length) hits.push('global');
+  return hits;
+}
+
+function inferRegions(text) {
+  var hits = [];
+  if (/黄河中下游|周室|甲骨|孔子|秦始皇|汉武帝|司马迁|汴河|长安|科举|藩镇|驿路/.test(text)) hits.push('yellow_river');
+  if (/长江下游|长江中下游|临安|景德镇|运河纤夫/.test(text)) hits.push('yangtze');
+  if (/西南山地/.test(text)) hits.push('sw_china_hills');
+  if (/乾隆|清高宗|扫盲|下岗|传呼|网吧|核酸|外卖/.test(text)) {
+    hits.push('yellow_river', 'yangtze', 'sw_china_hills');
+  }
+  if (/日本列岛|绳文|鎌倉|江户|奈良/.test(text)) hits.push('japan_arch');
+  if (/朝鲜半岛|高丽|新罗/.test(text)) hits.push('korea_pen');
+  if (/安第斯/.test(text)) hits.push('andes');
+  if (/中部美洲|玛雅|玉米仓/.test(text)) hits.push('mesoamerica');
+  if (/亚马孙/.test(text)) hits.push('amazon_basin');
+  if (/北美林地/.test(text)) hits.push('na_woodland');
+  if (/加勒比/.test(text)) hits.push('caribbean');
+  if (/两河|楔形/.test(text)) hits.push('mesopotamia');
+  if (/尼罗/.test(text)) hits.push('nile_valley');
+  if (/印度河/.test(text)) hits.push('indus');
+  if (/爱琴|希腊城邦/.test(text)) hits.push('aegean');
+  if (/马达加斯加/.test(text)) hits.push('madagascar');
+  if (/塔斯马尼亚/.test(text)) hits.push('tasmania');
+  if (/新几内亚/.test(text)) hits.push('new_guinea');
+  if (/澳大利亚干旱/.test(text)) hits.push('australia_arid');
+  if (/萨赫勒/.test(text)) hits.push('sahel');
+  if (/西非森林/.test(text)) hits.push('west_africa_forest');
+  if (/东非裂谷/.test(text)) hits.push('east_africa_rift');
+  if (/伊朗高原|波斯/.test(text)) hits.push('iran_plateau');
+  if (/安纳托利亚/.test(text)) hits.push('anatolia');
+  if (/东地中海/.test(text)) hits.push('levant');
   return hits;
 }
 
@@ -79,6 +112,10 @@ function ensureZones(item) {
   item.when = item.when || {};
   if (!item.when.zones || !item.when.zones.length) {
     item.when.zones = inferZones(item.text || '');
+  }
+  if (!item.when.regions || !item.when.regions.length) {
+    var regs = inferRegions(item.text || '');
+    if (regs.length) item.when.regions = regs;
   }
   return item;
 }
@@ -445,7 +482,7 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   /* 采集渔猎岛礁 — 对标案例站量级的段配额 */
   pushDaily(takeUnique(shuffle(pools.forage, idx + 11), 70, usedGlobal), 'adult', ['forage'], 8, 90);
   pushDaily(takeUnique(shuffle(pools.fish, idx + 22), 55, usedGlobal), 'adult', ['fish'], 8, 90);
-  pushDaily(takeUnique(shuffle(pools.island, idx + 33), 45, usedGlobal), 'adult', ['island'], 8, 90);
+  pushDaily(takeUnique(shuffle(pools.island, idx + 33), 45, usedGlobal), 'adult', ['island'], 8, 90, ['pacific', 'oceania', 'se_asia']);
   pushDaily(takeUnique(shuffle(pools.herd, idx + 44), 45, usedGlobal), 'adult', ['herd'], 8, 90);
   pushDaily(takeUnique(shuffle(pools.garden, idx + 55), 40, usedGlobal), 'adult', ['garden'], 8, 90);
 
@@ -479,7 +516,8 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   pushDaily(takeUnique(shuffle(pools.old, idx + 8), 28, usedGlobal), 'old', null, 55, 100);
   pushDaily(takeUnique(shuffle(pools.deathMoment, idx + 13), 12, usedGlobal), 'infant', null, 0, 3);
 
-  /* 时代感专库 */
+  /* 时代感专库；晚期段不再灌骨针／燧石 */
+  var BONE_RE = /骨针|燧石|兽腱|赤铁矿|岩棚/;
   if (era < 9) {
     pushDaily(takeUnique(shuffle(pools.eraEarlyWild, idx + 17), 28, usedGlobal), 'adult', ['forage', 'fish', 'herd', 'island'], 8, 90);
     pushDaily(takeUnique(shuffle(pools.eraEarlySettled, idx + 18), 28, usedGlobal), 'adult', ['farm', 'garden'], 8, 90);
@@ -488,6 +526,9 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     pushDaily(takeUnique(shuffle(pools.eraMiddle, idx + 17), 24, usedGlobal), 'adult', ['farm'], 10, 90, ['east_asia']);
   } else {
     pushDaily(takeUnique(shuffle(pools.eraLate, idx + 17), 24, usedGlobal), 'adult', ['farm'], 12, 90, ['east_asia', 'near_east', 'europe']);
+  }
+  if (era >= 18) {
+    daily = daily.filter(function (d) { return !BONE_RE.test(d.text || ''); });
   }
 
   /* 暖意 */
@@ -500,8 +541,8 @@ function buildSegment(seg, idx, pools, usedGlobal) {
       id: sid + '_w_' + String(i + 1).padStart(3, '0'),
       text: t,
       credibility: 'fiction',
-      when: { minAge: 3 },
-      recap: '一点暖'
+      when: { minAge: 3 }
+      /* 不写空壳 recap，避免回顾堆「一点暖」 */
     };
   });
 
@@ -544,8 +585,17 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     people.push(ensureZones(Object.assign({ id: sid + '_people_' + String(people.length + 1).padStart(2, '0') }, item)));
   });
 
-  /* 分区厚库注入：每区至少若干条，压掉 global filler */
+  /* 分区厚库注入：每区至少若干条，压掉 global filler；late 再按段滤超前器物 */
   var eraBand = era < 9 ? 'early' : era < 18 ? 'mid' : 'late';
+  var LATE_GATE_RE = /美军机场|风电站|短视频|手机|太阳能|雷达|卫星|集装箱|核试|淡化|共享单车|电商|摩托车|移动信号|去殖民化|防空|复员|捕捞配额|油田井架|橡胶园|电报线|奎宁|纺纱厂|铁路|苏伊士|难民营|磺胺|战壕|独立运动|口岸翻译|识字班|殖民边地|测绘船|海岸堡垒外市集火药|传呼|网吧|下岗|骑手|核酸|外卖/;
+  function zoneLinesForEra(arr) {
+    var lines = arr || [];
+    if (eraBand !== 'late') return lines;
+    if (era >= 23) return lines; /* s24+ 全开 */
+    if (era >= 21) return lines.filter(function (t) { return !/美军机场|风电站|短视频|手机|太阳能|雷达|卫星电话|卫星气象|集装箱|核试|淡化|共享单车|电商|摩托车|移动信号|去殖民化|防空|复员|捕捞配额|传呼|网吧|下岗|骑手|核酸|外卖/.test(t); });
+    if (era >= 19) return lines.filter(function (t) { return !LATE_GATE_RE.test(t); });
+    return lines.filter(function (t) { return !LATE_GATE_RE.test(t); });
+  }
   var zw = (zoneBanks.world && zoneBanks.world[eraBand]) || {};
   var zp = (zoneBanks.people && zoneBanks.people[eraBand]) || {};
   var zoneIds = Object.keys(zw);
@@ -560,20 +610,27 @@ function buildSegment(seg, idx, pools, usedGlobal) {
     }
     var needW = 4;
     var haveW = countZone(world);
-    var srcW = zw[z] || [];
+    var srcW = zoneLinesForEra(zw[z] || []);
+    /* 十七–十八世纪 late 库滤空后回退 mid，避免段落空白 */
+    if (!srcW.length && eraBand === 'late' && era < 21) {
+      srcW = ((zoneBanks.world && zoneBanks.world.mid) || {})[z] || [];
+    }
     var wi = 0;
     while (haveW < needW && wi < srcW.length) {
-      world.push(approx(srcW[wi], seg.label + '年代宽估', '分区社会史常识（非单点年表）', srcW[wi].slice(0, 12), [z]));
+      world.push(ensureZones(approx(srcW[wi], seg.label + '年代宽估', '分区社会史常识（非单点年表）', srcW[wi].slice(0, 12), [z])));
       world[world.length - 1].id = sid + '_world_' + String(world.length).padStart(2, '0');
       haveW++;
       wi++;
     }
     var needP = 3;
     var haveP = countZone(people);
-    var srcP = zp[z] || [];
+    var srcP = zoneLinesForEra(zp[z] || []);
+    if (!srcP.length && eraBand === 'late' && era < 21) {
+      srcP = ((zoneBanks.people && zoneBanks.people.mid) || {})[z] || [];
+    }
     var pi = 0;
     while (haveP < needP && pi < srcP.length) {
-      people.push(personApprox(srcP[pi], seg.label + '年代宽估', '分区无名劳动者传统', [z]));
+      people.push(ensureZones(personApprox(srcP[pi], seg.label + '年代宽估', '分区无名劳动者传统', [z])));
       people[people.length - 1].id = sid + '_people_' + String(people.length).padStart(2, '0');
       haveP++;
       pi++;

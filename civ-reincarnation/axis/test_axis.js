@@ -232,6 +232,88 @@ info('区域世界旁白抽样 ok/bad ' + localWorldOk + '/' + localWorldBad);
 if (localWorldBad > localWorldOk * 0.25) fail('世界层区域串味过多 bad=' + localWorldBad);
 else ok('世界层区域本地化可接受');
 
+/* 同大区内地名锚点：日本/朝鲜不得读黄河；安第斯不得读中部美洲玉米仓 */
+var placeLeak = 0;
+var placeChecked = 0;
+for (var seedP = 1; seedP <= 50; seedP++) {
+  var stP = Eng.createState({ seed: seedP });
+  Eng.runToModern(stP, 500);
+  stP.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    life.lines.forEach(function (ln) {
+      if (ln.kind !== 'world' && ln.kind !== 'people') return;
+      if (!ln.text) return;
+      placeChecked++;
+      if ((life.regionId === 'japan_arch' || life.regionId === 'korea_pen') &&
+          /黄河|汴河|乾隆|清高宗|孔子|秦始皇/.test(ln.text)) placeLeak++;
+      if (life.regionId === 'andes' && /中部美洲|玛雅|玉米仓/.test(ln.text)) placeLeak++;
+      if (life.regionId === 'mesoamerica' && /安第斯|亚马孙/.test(ln.text)) placeLeak++;
+      if (life.regionId === 'amazon_basin' && /安第斯|中部美洲|玛雅/.test(ln.text)) placeLeak++;
+    });
+  });
+}
+info('同大区地名串味 ' + placeLeak + '/' + placeChecked);
+if (placeLeak) fail('同大区地名串味仍在 ' + placeLeak);
+else ok('同大区地名锚点干净');
+
+/* 晚期段日常不得骨针燧石 */
+var boneLate = 0;
+for (var seedB = 1; seedB <= 30; seedB++) {
+  var stB = Eng.createState({ seed: seedB });
+  Eng.runToModern(stB, 500);
+  stB.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var era = parseInt(String(life.segmentId || '').replace(/^s/, ''), 10) || 1;
+    if (era < 18) return;
+    life.lines.forEach(function (ln) {
+      if (!ln.text || ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'birth' || ln.kind === 'death') return;
+      if (/骨针|燧石|兽腱|赤铁矿/.test(ln.text)) boneLate++;
+    });
+  });
+}
+info('晚期骨针串味 ' + boneLate);
+if (boneLate) fail('晚期日常仍见骨针/燧石 ' + boneLate);
+else ok('晚期无骨针燧石串味');
+
+/* 世界层超前科技：十七十八世纪不得美军机场／风电／去殖民化 */
+var worldEraBad = 0;
+var WORLD_EARLY_BAN = /美军机场|风电站|去殖民化|短视频|手机转账|油田井架/;
+for (var seedW = 1; seedW <= 40; seedW++) {
+  var stW = Eng.createState({ seed: seedW });
+  Eng.runToModern(stW, 500);
+  stW.lives.forEach(function (life) {
+    if (life.infantOnly) return;
+    var era = parseInt(String(life.segmentId || '').replace(/^s/, ''), 10) || 1;
+    if (era >= 21) return;
+    life.lines.forEach(function (ln) {
+      if ((ln.kind === 'world' || ln.kind === 'people') && WORLD_EARLY_BAN.test(ln.text || '')) worldEraBad++;
+    });
+  });
+}
+info('世界层超前串味 ' + worldEraBad);
+if (worldEraBad) fail('世界层时代超前 ' + worldEraBad);
+else ok('世界层时代闸可接受');
+
+/* 手点抉择路径：轴尾不得在距现代仍远时收束 */
+var earlyEnd = 0;
+for (var seedE = 1; seedE <= 40; seedE++) {
+  var stE = Eng.createState({ seed: seedE });
+  var g = 0;
+  while (!stE.ended && g < 500) {
+    var lifeE = Eng.nextLife(stE, { deferChoice: true });
+    if (!lifeE) break;
+    if (lifeE.openChoice) {
+      Eng.resolveChoice(stE, lifeE.openChoice.options[g % lifeE.openChoice.options.length].id);
+    }
+    g++;
+  }
+  var lastE = stE.lives[stE.lives.length - 1];
+  if (!lastE || lastE.deathYear < TL.META.axisEnd - 5) earlyEnd++;
+}
+info('手点路径早收束 ' + earlyEnd + '/40');
+if (earlyEnd) fail('手点路径仍早收束 ' + earlyEnd);
+else ok('手点路径能走到轴尾');
+
 /* global filler 应几乎不着火：优先分区条目 */
 var gWorld = 0, tWorld = 0, gPeople = 0, tPeople = 0;
 for (var seedG = 1; seedG <= 40; seedG++) {

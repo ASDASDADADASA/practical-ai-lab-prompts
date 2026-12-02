@@ -202,6 +202,87 @@
     return true;
   }
 
+  /* 正文地名锚点：同大区也不互串（日本≠黄河，安第斯≠中部美洲） */
+  var PLACE_MARKERS = [
+    { re: /黄河|周室|甲骨|汴河|临安|景德镇|乾隆|清高宗|孔子|秦始皇|汉武帝|司马迁|东汉|三国|晋室|武德|贞观|安史|藩镇|运河纤夫|驿路|科举|长安|扫盲班|下岗潮|传呼机|网吧|核酸|外卖骑手/, regions: { yellow_river: 1, yangtze: 1, sw_china_hills: 1 } },
+    { re: /日本列岛|绳文|鎌倉|江户|奈良/, regions: { japan_arch: 1 } },
+    { re: /朝鲜半岛|高丽|新罗/, regions: { korea_pen: 1 } },
+    { re: /安第斯/, regions: { andes: 1 } },
+    { re: /中部美洲|玛雅|玉米仓/, regions: { mesoamerica: 1 } },
+    { re: /亚马孙/, regions: { amazon_basin: 1 } },
+    { re: /北美林地/, regions: { na_woodland: 1 } },
+    { re: /加勒比/, regions: { caribbean: 1 } },
+    { re: /两河|楔形|巴格达/, regions: { mesopotamia: 1, anatolia: 1, levant: 1 } },
+    { re: /尼罗/, regions: { nile_valley: 1 } },
+    { re: /印度河/, regions: { indus: 1 } },
+    { re: /爱琴|希腊城邦/, regions: { aegean: 1 } },
+    { re: /马达加斯加/, regions: { madagascar: 1 } },
+    { re: /塔斯马尼亚/, regions: { tasmania: 1 } },
+    { re: /新几内亚/, regions: { new_guinea: 1 } },
+    { re: /澳大利亚干旱/, regions: { australia_arid: 1 } },
+    { re: /萨赫勒/, regions: { sahel: 1 } },
+    { re: /西非森林/, regions: { west_africa_forest: 1 } },
+    { re: /东非裂谷/, regions: { east_africa_rift: 1 } }
+  ];
+
+  function placeConflict(text, regionId) {
+    if (!text || !regionId) return false;
+    for (var i = 0; i < PLACE_MARKERS.length; i++) {
+      var m = PLACE_MARKERS[i];
+      if (m.re.test(text) && !m.regions[regionId]) return true;
+    }
+    return false;
+  }
+
+  /* 时代器物闸：晚期禁骨针燧石；世界层按段禁超前科技／制度 */
+  var PRIMITIVE_MARK = /骨针|燧石|兽腱|赤铁矿|岩棚|迁营前把火种|细骨针|磨石刃|石刃/;
+  var LATE_MARK = /工牌|车间|铁路|眼镜|电话|报纸|电报|收音机|煤油灯|核酸|外卖|网吧|传呼/;
+  var WORLD_ERA_GATES = [
+    { minEra: 24, re: /美军机场|风电站|短视频|手机转账|手机支付|太阳能板|雷达站|卫星电话|卫星气象|集装箱|核试|淡化装置|淡化管|共享单车|电商店铺|摩托车洪流|移动信号塔|核酸|外卖骑手|网吧计时|传呼台|下岗潮|骑手把热汤/ },
+    { minEra: 23, maxEra: 26, re: /去殖民化|防空警报|复员军人|太平洋战场|捕捞配额|独立运动的传单/ },
+    { minEra: 21, maxEra: 24, re: /油田井架|橡胶园|电报线|纺纱厂|铁路测量|铁路穿过|铁路站台|奎宁|种植园逃亡|华工把家信|苏伊士|难民营|磺胺|战壕里的通信兵|传教站药柜/ },
+    { minEra: 19, maxEra: 23, re: /口岸翻译|识字班|殖民边地水车|测绘船靠岸|海岸堡垒外市集火药|传教士的赞美诗/ },
+    { minEra: 18, re: /火塘边的人都停住/ }
+  ];
+  function eraTextOk(item, ctx) {
+    if (!item || !item.text) return true;
+    var sid = ctx.segmentId || '';
+    var era = parseInt(String(sid).replace(/^s/, ''), 10);
+    if (!era) return true;
+    if (era >= 18 && PRIMITIVE_MARK.test(item.text)) return false;
+    if (era >= 22 && /撬下薄石片|薄石片/.test(item.text)) return false;
+    if (era <= 10 && LATE_MARK.test(item.text)) return false;
+    for (var i = 0; i < WORLD_ERA_GATES.length; i++) {
+      var g = WORLD_ERA_GATES[i];
+      if (!g.re.test(item.text)) continue;
+      if (era < g.minEra) return false;
+      if (g.maxEra != null && era > g.maxEra) return false;
+    }
+    return true;
+  }
+
+  var INLAND_DRY = {
+    east_africa_rift: 1, sahel: 1, southern_africa: 1, central_asia_steppe: 1,
+    andes: 1, australia_arid: 1, europe_central: 1, iran_plateau: 1,
+    west_africa_forest: 1, sw_china_hills: 1, na_woodland: 1
+  };
+
+  /* 地形串味：内陆落点不读礁盘潮池浅滩 */
+  function terrainOk(item, ctx) {
+    if (!item || !item.text) return true;
+    var t = item.text;
+    var zs = ctx.zones || [];
+    var rid = ctx.regionId;
+    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒/.test(t)) {
+      if (INLAND_DRY[rid]) return false;
+      return zs.indexOf('pacific') >= 0 || zs.indexOf('oceania') >= 0 || zs.indexOf('se_asia') >= 0 ||
+        rid === 'caribbean' || rid === 'madagascar' || rid === 'nile_valley' || rid === 'levant' ||
+        rid === 'europe_atlantic' || rid === 'british_isles' || rid === 'scandinavia' ||
+        rid === 'japan_arch' || rid === 'korea_pen' || rid === 'aegean';
+    }
+    return true;
+  }
+
   function hasWriting(region, year) {
     return region.writingFrom != null && year >= region.writingFrom;
   }
@@ -231,6 +312,16 @@
     }
     function localFirst(pool) {
       if (kind !== 'world' && kind !== 'people') return pool;
+      var rid = ctx.regionId;
+      var noConflict = pool.filter(function (item) {
+        return !placeConflict(item.text, rid);
+      });
+      if (noConflict.length) pool = noConflict;
+      /* 1) 明确 when.regions 命中本落点 */
+      var byRegion = pool.filter(function (item) {
+        return item.when && item.when.regions && item.when.regions.indexOf(rid) >= 0;
+      });
+      if (byRegion.length) return byRegion;
       var have = ctx.zones || [];
       var tight = pool.filter(function (item) {
         var zs = item.when && item.when.zones;
@@ -249,13 +340,15 @@
       return local.length ? local : pool;
     }
     var pool = contentPool(ctx.segmentId, kind).filter(function (item) {
-      return idFree(item) && textFree(item) && stageOk(item) && whenOk(item.when, ctx);
+      return idFree(item) && textFree(item) && stageOk(item) && whenOk(item.when, ctx) &&
+        eraTextOk(item, ctx) && terrainOk(item, ctx) && !placeConflict(item.text, ctx.regionId);
     });
     if (!pool.length) {
-      /* 正文已用尽时：仍避本世 id，且继续禁止 infant 串味 */
+      /* 正文已用尽时：仍避本世 id，且继续禁止 infant 串味与地名串味 */
       pool = contentPool(ctx.segmentId, kind).filter(function (item) {
         if (usedIds[item.id]) return false;
-        return stageOk(item) && whenOk(item.when, ctx);
+        return stageOk(item) && whenOk(item.when, ctx) && eraTextOk(item, ctx) &&
+          terrainOk(item, ctx) && !placeConflict(item.text, ctx.regionId);
       });
     }
     if (!pool.length) return null;
@@ -445,8 +538,14 @@
     }
     function noteItem(item) {
       if (!item) return;
-      /* 回顾只收短印记，避免世界层半截摘要 */
-      if (item.recap && String(item.recap).length <= 8) recapBits.push(item.recap);
+      /* 回顾只收短印记；丢掉「一点暖／普通的一日」类空壳 */
+      if (item.recap) {
+        var bit = String(item.recap);
+        if (bit.length >= 2 && bit.length <= 10 &&
+            !/^(一点暖|普通的一日|寻常一日|传闻中的人|童年一刻|幼时一瞬|一点温|旧物)$/.test(bit)) {
+          recapBits.push(bit);
+        }
+      }
       if (item.source) sources.push(item.source);
     }
 
@@ -500,19 +599,25 @@
         text: tmpl('infantDeath', deathYear)
       });
     } else {
-      /* 童年：尽量两拍 */
+      /* 童年：长命世至少两拍，避免薄壳 */
       if (ageAtDeath >= 6) {
-        var childItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(8, ageAtDeath - 1), 'child', fill);
-        if (!childItem) {
-          lines.push({
-            kind: 'childhood',
-            age: Math.min(7, ageAtDeath - 1),
-            text: tmpl('childhood', birthYear + 7),
-            fallback: true
-          });
-        } else noteItem(childItem);
-        if (ageAtDeath >= 10 && rng() < 0.7) {
-          noteItem(pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, Math.min(11, ageAtDeath - 1), 'child', fill));
+        var childAges = ageAtDeath >= 12
+          ? [Math.min(7, ageAtDeath - 1), Math.min(11, ageAtDeath - 1)]
+          : [Math.min(8, ageAtDeath - 1)];
+        if (ageAtDeath >= 16) childAges.push(Math.min(14, ageAtDeath - 1));
+        var ci;
+        for (ci = 0; ci < childAges.length; ci++) {
+          var cAge = childAges[ci];
+          var childItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, cAge, 'child', fill);
+          if (childItem) noteItem(childItem);
+          else if (ci === 0) {
+            lines.push({
+              kind: 'childhood',
+              age: cAge,
+              text: tmpl('childhood', birthYear + cAge),
+              fallback: true
+            });
+          }
         }
       }
 
@@ -525,7 +630,9 @@
       for (bi = 0; bi < beats; bi++) {
         var frac = fracs[bi] || (0.3 + bi * 0.15);
         var dailyAge = Math.min(Math.max(ageAtDeath >= 12 ? 12 : 6, Math.floor(ageAtDeath * frac)), ageAtDeath - 1);
-        var stagePref = ageAtDeath >= 12 ? 'adult' : 'child';
+        var stagePref = 'adult';
+        if (dailyAge < 12) stagePref = 'child';
+        else if (dailyAge < 22) stagePref = null; /* 少年：让 youth/adult 池自然竞争 */
         var dItem = pushContentLine(lines, rng, 'daily', ctxBase, used, region, birthYear, dailyAge, stagePref, fill);
         if (dItem) noteItem(dItem);
         else if (bi === 0) {
@@ -738,9 +845,14 @@
       }
       var nextYear = last.deathYear + Math.max(1, gap);
       if (nextYear >= META.axisEnd) {
-        state.ended = true;
-        state.endReason = 'modern';
-        return null;
+        /* 轴尾仍有空档时压缩间隔再开一世，避免「距现代还有几十年」却已收束 */
+        if (last.deathYear < META.axisEnd - 1) {
+          nextYear = Math.min(META.axisEnd - 1, last.deathYear + 1);
+        } else {
+          state.ended = true;
+          state.endReason = 'modern';
+          return null;
+        }
       }
       state.yearCursor = nextYear;
     }

@@ -25,6 +25,7 @@
       color: var(--ink);
       min-height: 100vh;
     }
+    html { scroll-padding-top: 5.5rem; }
     main { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 6.5rem; }
     h1 {
       font-weight: 600;
@@ -46,6 +47,8 @@
       padding: 0.65rem 0 0.85rem; background: var(--bg);
       box-shadow: 0 8px 12px -10px rgba(28, 26, 22, 0.35);
     }
+    body.is-ended .actions { position: static; box-shadow: none; }
+    body.is-ended .actions .play-only { display: none; }
     button {
       font: inherit; border: 1px solid var(--ink); background: transparent; color: var(--ink);
       padding: 0.55rem 0.9rem; cursor: pointer;
@@ -136,9 +139,9 @@
     </div>
 
     <div class="actions" id="actions">
-      <button class="primary" id="btn-next" type="button">再转一世</button>
-      <button id="btn-end" type="button">就此收束</button>
-      <button id="btn-modern" type="button">一路到现代</button>
+      <button class="primary play-only" id="btn-next" type="button">再转一世</button>
+      <button class="play-only" id="btn-end" type="button">就此收束</button>
+      <button class="play-only" id="btn-modern" type="button">一路到现代</button>
       <button id="btn-restart" type="button">重新从文明之初</button>
       <button id="btn-from1900" type="button">从1900另开</button>
       <button id="btn-new" type="button">再开一局</button>
@@ -225,9 +228,14 @@
       }
 
       function setEnded(ended) {
+        document.body.classList.toggle('is-ended', !!ended);
         $('btn-next').disabled = ended || busy;
         $('btn-modern').disabled = ended || busy;
-        $('btn-end').disabled = (ended && state.endReason !== 'manual') || busy;
+        $('btn-end').disabled = ended || busy;
+        /* 收束后彻底藏起中局按钮，避免灰按钮占位 */
+        ['btn-next', 'btn-end', 'btn-modern'].forEach(function (id) {
+          $(id).style.display = ended ? 'none' : '';
+        });
       }
 
       function updateStatus() {
@@ -450,6 +458,8 @@
             if (bits.indexOf(b) < 0) bits.push(b);
           });
         });
+        var stubBit = /^(一点暖|普通的一日|寻常一日|传闻中的人|童年一刻|幼时一瞬|一点温|旧物)$/;
+        bits = bits.filter(function (b) { return b && !stubBit.test(b); });
         $('recap-summary').textContent =
           '这一局走了 ' + r.lifeCount + ' 世，从 ' + Eng.yearLabel(r.firstYear) +
           ' 到 ' + Eng.yearLabel(r.lastYear) + '。踏足：' + r.regions.join('、') + '。' +
