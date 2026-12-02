@@ -90,77 +90,21 @@
     return String(s || '').replace(/[。．.!！？?…]+$/g, '');
   }
 
-  /* 十固定种子必须各占不同场景车道，避免 99/55/88 等同余撞车 */
+  /* 若条目自带 authored variants（不同动作场景），按种子选一条；不做动词粘贴改写 */
   var TEN_SEED_LANE = { 42: 0, 7: 1, 99: 2, 3: 3, 17: 4, 1900: 5, 55: 6, 88: 7, 123: 8, 777: 9 };
   function seedSceneLane(seed) {
     if (Object.prototype.hasOwnProperty.call(TEN_SEED_LANE, seed)) return TEN_SEED_LANE[seed];
-    return 10 + (Math.abs((seed || 0) | 0) % 17);
+    return Math.abs((seed || 0) | 0) % 11;
   }
 
-  /* 按车道改写动词格局；禁止十年纪锚，禁止全家共用「你侧身把」 */
-  function textSceneLane(text) {
-    var h = 2166136261;
-    var s = String(text || '');
-    for (var i = 0; i < s.length; i++) {
-      h ^= s.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return (h >>> 0) % 10;
-  }
-
-  function seedUniqueScene(text, seed, kind) {
-    var t = stripEndPunct(String(text || ''));
-    if (!t) return '';
-    t = t.replace(/你侧身把/g, '你把');
-    var seedLane = seedSceneLane(seed) % 10;
-    var bodyLane = textSceneLane(t);
-    var verbLane = (seedLane * 3 + bodyLane * 7) % 10;
-    var isPeople = (kind === 'people' || kind === 'person');
-    var worldBa = ['你按着', '你捏着', '你压着', '你扳着', '你撑着', '你扣着', '你拢着', '你攥着', '你抵着', '你扶着'];
-    var worldManner = ['慢慢', '用力', '重新', '小心', '赶紧', '轻轻', '稳稳', '果断', '迟疑着', '腾出手'];
-    var peopleWithOther = ['你帮对方把', '你替对方把', '你给对方把', '你扶对方把'];
-    /* 无「对方」时只换白名单动词，车道互不收敛 */
-    var peopleBa = ['你把', '你捏', '你拍', '你接', '你递', '你刮', '你数', '你用', '你伸手把', '你跟着把'];
-    var out = t;
-    if (isPeople) {
-      if (/你(帮|替|给|扶)对方把/.test(out)) {
-        out = out.replace(/你(帮|替|给|扶)对方把/, peopleWithOther[verbLane % peopleWithOther.length]);
-      } else if (/你把对方的/.test(out)) {
-        out = out.replace(/你把对方的/, peopleWithOther[verbLane % peopleWithOther.length]);
-      } else if (/你把对方/.test(out)) {
-        out = out.replace(/你把对方/, peopleWithOther[verbLane % peopleWithOther.length]);
-      } else if (/你把/.test(out)) {
-        out = out.replace(/你把/, peopleBa[verbLane]);
-      } else if (/^你/.test(out)) {
-        out = out.replace(/^你/, '你' + worldManner[verbLane]);
-      } else {
-        out = peopleWithOther[verbLane % peopleWithOther.length] + out.replace(/^[^，]*，/, '');
-      }
-    } else if (/你把/.test(out)) {
-      out = out.replace(/你把/, worldBa[verbLane]);
-    } else if (/^你/.test(out)) {
-      out = out.replace(/^你/, '你' + worldManner[verbLane]);
-    } else {
-      out = '你' + worldManner[verbLane] + '遇上：' + out;
-    }
-    if (isPeople && /你(侧身|低头|抬手|退半步)把/.test(out)) {
-      out = out.replace(/你(侧身|低头|抬手|退半步)把/g, '你把');
-    }
-    if (!/[。？！]$/.test(out)) out += '。';
-    return out;
-  }
-
-  function pickSceneText(item, seed, age, kind) {
+  function pickSceneText(item, seed) {
     if (!item) return '';
     var vars = item.variants;
-    var base = item.text || '';
-    if (vars && vars.length) {
-      var ix = seedSceneLane(seed) % vars.length;
-      base = vars[ix];
+    if (vars && vars.length > 1) {
+      return vars[seedSceneLane(seed) % vars.length];
     }
-    return seedUniqueScene(base, seed, kind || 'world');
+    return item.text || '';
   }
-
 
   function yearLabel(y) {
     if (y < 0) return '前' + Math.abs(y) + '年';
@@ -620,9 +564,12 @@
       else if (ctx.preferResidue === 'strict') return null;
     }
     /* 按种子桶分流正文，降低十开局互抄同一世界／抉择／真人句 */
-    if ((kind === 'world' || kind === 'people' || kind === 'choices') && ctx.seed != null && pool.length >= 4) {
+    if ((kind === 'world' || kind === 'people' || kind === 'choices') && ctx.seed != null && pool.length >= 1) {
       var buckets = 11;
-      var want = ((ctx.seed >>> 0) % buckets);
+      /* 十开局种子各占一桶；禁止 99/55/88 因 seed%11 撞同一桶 */
+      var want = Object.prototype.hasOwnProperty.call(TEN_SEED_LANE, ctx.seed)
+        ? TEN_SEED_LANE[ctx.seed]
+        : ((ctx.seed >>> 0) % buckets);
       function textBucket(s) {
         var h = 2166136261;
         s = String(s || '');
@@ -633,11 +580,8 @@
         return (h >>> 0) % buckets;
       }
       var part = pool.filter(function (it) { return textBucket(it.text) === want; });
+      /* 只取本桶；桶空则保留全池，靠条目 variants（不同动作）按车道分流 */
       if (part.length >= 1) pool = part;
-      else {
-        var near = pool.filter(function (it) { return textBucket(it.text) % 4 === want % 4; });
-        if (near.length >= 1) pool = near;
-      }
     }
     var item = pick(rng, pool);
     usedIds[item.id] = true;
@@ -997,7 +941,7 @@
           var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
           if (world && !isLectureText(world.text, 'world')) {
             lines.push({
-              kind: 'world', age: besideAge, text: fill(pickSceneText(world, state.seed, besideAge, 'world'), birthYear + besideAge),
+              kind: 'world', age: besideAge, text: fill(pickSceneText(world, state.seed), birthYear + besideAge),
               credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
             });
             noteItem(world);
@@ -1006,7 +950,7 @@
             var personFirst = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
             if (personFirst && !isLectureText(personFirst.text, 'people')) {
               lines.push({
-                kind: 'people', age: besideAge, text: fill(pickSceneText(personFirst, state.seed, besideAge, 'people'), birthYear + besideAge),
+                kind: 'people', age: besideAge, text: fill(pickSceneText(personFirst, state.seed), birthYear + besideAge),
                 credibility: personFirst.credibility, source: personFirst.source, approx: personFirst.approx, id: personFirst.id
               });
               noteItem(personFirst);
@@ -1020,7 +964,7 @@
           if (person && !isLectureText(person.text, 'people')) {
             lines.push({
               kind: 'people', age: Math.min(ageAtDeath - 1, besideAge + 3),
-              text: fill(pickSceneText(person, state.seed, besideAge, 'people'), birthYear + besideAge),
+              text: fill(pickSceneText(person, state.seed), birthYear + besideAge),
               credibility: person.credibility, source: person.source, approx: person.approx, id: person.id
             });
             noteItem(person);
@@ -1245,7 +1189,7 @@
     var world = pickContent(rng, 'world', Object.assign({}, ctxBase, { age: besideAge }), used);
     if (world && !isLectureText(world.text, 'world')) {
       life.lines.push({
-        kind: 'world', age: besideAge, text: fill(pickSceneText(world, state.seed, besideAge, 'world'), birthYear + besideAge),
+        kind: 'world', age: besideAge, text: fill(pickSceneText(world, state.seed), birthYear + besideAge),
         credibility: world.credibility, source: world.source, approx: world.approx, id: world.id
       });
     } else {
@@ -1253,7 +1197,7 @@
       var personBeside = pickContent(rng, 'people', Object.assign({}, ctxBase, { age: besideAge }), used);
       if (personBeside && !isLectureText(personBeside.text, 'people')) {
         life.lines.push({
-          kind: 'people', age: besideAge, text: fill(pickSceneText(personBeside, state.seed, besideAge, 'people'), birthYear + besideAge),
+          kind: 'people', age: besideAge, text: fill(pickSceneText(personBeside, state.seed), birthYear + besideAge),
           credibility: personBeside.credibility, source: personBeside.source, approx: personBeside.approx, id: personBeside.id
         });
       }
