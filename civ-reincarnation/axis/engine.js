@@ -177,23 +177,39 @@
     return bands[bands.length - 1].p;
   }
 
-  function rollLifespan(rng, birthYear) {
+  function rollLifespan(rng, birthYear, state) {
     var mort = mortalityForBirth(birthYear);
     var age = 0;
     var maxAge = 105;
+    var infantMax = RULES.infantMaxAge || 5;
     while (age < maxAge) {
       if (rng() < pDeathAtAge(mort, age)) break;
       age++;
       /* 轴尾：活到 axisEnd 那年为止 */
       if (birthYear + age >= META.axisEnd) break;
     }
-    /* 近世短轴：压寿命，避免 1900 开局两世长寿就把整段吃光 */
+    /* 近世短轴：压后续世寿命，但开局第一长命世须能长到壮年 */
     if (birthYear >= 1850 && age > 0) {
       var remainLife = META.axisEnd - birthYear;
-      var softMax = birthYear >= 1900 ? 28 : 36;
-      if (remainLife <= 100) softMax = Math.min(softMax, Math.max(14, Math.floor(remainLife * 0.32)));
-      if (age > softMax && rng() < 0.88) {
-        age = Math.max(5, Math.min(age, Math.floor(softMax * (0.42 + rng() * 0.58))));
+      var grownBefore = 0;
+      if (state && state.lives && state.lives.length) {
+        for (var gi = 0; gi < state.lives.length; gi++) {
+          if ((state.lives[gi].ageAtDeath || 0) > infantMax) grownBefore++;
+        }
+      }
+      if (grownBefore === 0 && remainLife >= 55 && age > infantMax) {
+        /* 第一长命世到壮年即可；留轴给后续短世撑密度 */
+        var firstMax = birthYear >= 1900 ? 52 : 50;
+        if (age < 42) {
+          age = Math.min(remainLife - 1, 42 + Math.floor(rng() * 9));
+        }
+        if (age > firstMax) age = firstMax;
+      } else {
+        var softMax = birthYear >= 1900 ? 28 : 36;
+        if (remainLife <= 100) softMax = Math.min(softMax, Math.max(14, Math.floor(remainLife * 0.32)));
+        if (age > softMax && rng() < 0.88) {
+          age = Math.max(5, Math.min(age, Math.floor(softMax * (0.42 + rng() * 0.58))));
+        }
       }
     }
     return {
@@ -344,9 +360,11 @@
       var blob = item.text;
       if (item.variants && item.variants.length) blob += '\n' + item.variants.join('\n');
       if (/防空警报/.test(blob) && ctx.year < 1937) return false;
-      if (/配给票|防空壕|防空洞|空袭|前线来信/.test(blob) && ctx.year < 1914) return false;
+      if (/配给票|防空壕|防空洞|空袭|前线来信|征兵榜/.test(blob) && ctx.year < 1914) return false;
       if (/配给票/.test(blob) && ctx.year < 1916) return false;
       if (/收音机|短视频|波段|广播号子|工地广播/.test(blob) && ctx.year < 1922) return false;
+      /* 童年前不读征兵榜 */
+      if (ctx.age != null && ctx.age < 16 && /征兵榜/.test(blob)) return false;
     }
     if (era >= 18 && PRIMITIVE_MARK.test(item.text)) return false;
     if (era >= 22 && /撬下薄石片|薄石片|石片削尖/.test(item.text)) return false;
@@ -370,7 +388,7 @@
     var t = item.text;
     var zs = ctx.zones || [];
     var rid = ctx.regionId;
-    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒|珊瑚|礁缘|潮间带|码头|收帆|躲潮|礁边/.test(t)) {
+    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒|珊瑚|礁缘|潮间带|码头|收帆|躲潮|礁边|礁石/.test(t)) {
       if (INLAND_DRY_IDS[rid]) return false;
       return zs.indexOf('pacific') >= 0 || zs.indexOf('oceania') >= 0 || zs.indexOf('se_asia') >= 0 ||
         rid === 'caribbean' || rid === 'madagascar' || rid === 'nile_valley' || rid === 'levant' ||
@@ -384,8 +402,10 @@
   var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道|竹杯|温蜜水|蜜水/;
   var SAIL_ISLAND_MARK = /帆角|信风|救漂葫芦|舷外|环礁|晒鱼|潮退|救漂|出海的人把帆|迎来的信风/;
   var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽|收菜|垄间|垄上|菜畦|麦秸|粪筐|谷壳|谷子|田垄|稻田|麦田|拔萝卜|浸种|豆荚|畦宽|犁铧|麦捆|锄柄|连枷|水田|秧苗|扬谷/;
-  var FISH_WORK_MARK = /鱼梁|鱼腹|熏架|渔网|鱼鳃|牡蛎|鱼钩|延绳|补网|鱼干|鱼标|蟹螯|鱼获|潮池里的小鱼|收网|撒网|鱼鳞/;
+  var FISH_WORK_MARK = /鱼梁|鱼腹|熏架|渔网|鱼鳃|牡蛎|鱼钩|延绳|补网|鱼干|鱼标|蟹螯|鱼获|潮池里的小鱼|收网|撒网|鱼鳞|鱼串|晒干鱼/;
   var HERD_ROPE_BAN = /勒进掌心|绳股勒进|筐绳勒进/;
+  var SHEEP_FLOCK_MARK = /羊羔|羊毛|羊群|羊圈|赶羊|牧羊|绵羊|山羊|公羊|屠羊|羊皮|羊粪|羊奶|走散的羊/;
+  var CATTLE_FLOCK_MARK = /牛绳|牛轭|牛群|耕牛|犊牛|母牛|阉牛|牛栏|牛棚|牛粪|挤牛奶|奶牛|挽牛/;
   var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
   /* 极地禁温带物象：树洞／竹桑蝉／瓜果田园等 */
   var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉|收菜|垄间|菜畦|树洞|干涸的树|竹林|梅雨|蝉鸣|柳树|桃树|杏花|禾苗|藤蔓|竹笛|木勺敲|菜叶|花盆|萝卜|麦田|稻穗|桑叶|葡萄园|竹马|私塾/;
@@ -410,6 +430,9 @@
     if (liv === 'herd') {
       if (FISH_WORK_MARK.test(t) || FARM_FIELD_MARK.test(t) || HERD_ROPE_BAN.test(t)) return false;
       if (/崖壁上凿出|踏脚浅窝/.test(t)) return false;
+      /* 同一世只守一种畜：牛或羊，不串行 */
+      if (ctx.herdFlock === 'cattle' && SHEEP_FLOCK_MARK.test(t)) return false;
+      if (ctx.herdFlock === 'sheep' && CATTLE_FLOCK_MARK.test(t)) return false;
     }
     /* 河滩赶羊只给牧人；共用 youth 池不得把羊羔甩进渔猎世 */
     if (/牧杖拨开河滩芦苇|走散的羊羔赶回/.test(t) && liv !== 'herd') return false;
@@ -765,7 +788,7 @@
     if (!candidates.length) throw new Error('无可用落点: year=' + birthYear);
     var region = pick(rng, candidates);
     var livelihood = primaryLivelihood(rng, region);
-    var lifeRoll = rollLifespan(rng, birthYear);
+    var lifeRoll = rollLifespan(rng, birthYear, state);
     var ageAtDeath = lifeRoll.ageAtDeath;
     var deathYear = lifeRoll.deathYear;
     var writing = hasWriting(region, birthYear);
@@ -774,6 +797,8 @@
     var sources = [];
     var recapBits = [];
     var tags = [];
+    /* 牧世锁定畜种：牛／羊二选一，日常句不混用 */
+    var herdFlock = livelihood === 'herd' ? (rng() < 0.5 ? 'cattle' : 'sheep') : null;
 
     var ctxBase = {
       segmentId: segs.id,
@@ -784,6 +809,7 @@
       tags: tags,
       seed: state.seed,
       birthYear: birthYear,
+      herdFlock: herdFlock,
       runUsed: state.usedContentIds,
       runUsedText: state.usedContentTexts
     };
@@ -843,6 +869,7 @@
       segmentLabel: segs.label,
       livelihood: livelihood,
       livelihoods: region.livelihoods.slice(),
+      herdFlock: herdFlock,
       hasWriting: writing,
       writingFrom: region.writingFrom,
       mortalityCredibility: lifeRoll.mortality.credibility,
@@ -1137,12 +1164,14 @@
       livelihoods: life.livelihood ? [life.livelihood] : (life.livelihoods || []),
       hasWriting: life.hasWriting,
       tags: life.tags || [],
+      herdFlock: life.herdFlock || null,
       runUsed: state.usedContentIds,
       seed: state.seed,
       birthYear: life.birthYear,
       runUsedText: state.usedContentTexts
     };
     ctxBase.tags = life.tags || [];
+    if (life.herdFlock && !ctxBase.herdFlock) ctxBase.herdFlock = life.herdFlock;
 
     function tmpl(key, year) {
       var list = TEMPLATES[key];
