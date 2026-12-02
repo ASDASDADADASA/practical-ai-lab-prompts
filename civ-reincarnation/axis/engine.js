@@ -174,12 +174,23 @@
     });
   }
 
+  function zonesOverlap(need, have) {
+    if (!need || !need.length) return true;
+    have = have || [];
+    for (var i = 0; i < need.length; i++) {
+      if (need[i] === 'global') return true;
+      if (have.indexOf(need[i]) >= 0) return true;
+    }
+    return false;
+  }
+
   function whenOk(when, ctx) {
     if (!when) return true;
     if (when.minAge != null && ctx.age < when.minAge) return false;
     if (when.maxAge != null && ctx.age > when.maxAge) return false;
     if (when.segments && when.segments.indexOf(ctx.segmentId) < 0) return false;
     if (when.regions && when.regions.indexOf(ctx.regionId) < 0) return false;
+    if (when.zones && !zonesOverlap(when.zones, ctx.zones)) return false;
     if (when.livelihoods && !when.livelihoods.some(function (l) {
       return (ctx.livelihoods || []).indexOf(l) >= 0;
     })) return false;
@@ -218,6 +229,25 @@
       /* 非明确要 infant 时，禁止串入幼年舞台句 */
       return false;
     }
+    function localFirst(pool) {
+      if (kind !== 'world' && kind !== 'people') return pool;
+      var have = ctx.zones || [];
+      var tight = pool.filter(function (item) {
+        var zs = item.when && item.when.zones;
+        if (!zs || !zs.length) return false;
+        if (zs.indexOf('global') >= 0) return false;
+        for (var i = 0; i < zs.length; i++) {
+          if (have.indexOf(zs[i]) >= 0) return true;
+        }
+        return false;
+      });
+      if (tight.length) return tight;
+      var local = pool.filter(function (item) {
+        return item.when && item.when.zones && item.when.zones.length &&
+          item.when.zones.indexOf('global') < 0;
+      });
+      return local.length ? local : pool;
+    }
     var pool = contentPool(ctx.segmentId, kind).filter(function (item) {
       return idFree(item) && textFree(item) && stageOk(item) && whenOk(item.when, ctx);
     });
@@ -229,6 +259,7 @@
       });
     }
     if (!pool.length) return null;
+    pool = localFirst(pool);
     if (preferStage) {
       var staged = pool.filter(function (item) { return item.stage === preferStage; });
       if (staged.length) {
@@ -384,6 +415,7 @@
     var ctxBase = {
       segmentId: segs.id,
       regionId: region.id,
+      zones: region.zones || ['global'],
       livelihoods: livelihood ? [livelihood] : region.livelihoods,
       hasWriting: writing,
       tags: tags,
@@ -429,6 +461,7 @@
       writingFrom: region.writingFrom,
       mortalityCredibility: lifeRoll.mortality.credibility,
       mortalityBasis: lifeRoll.mortality.basis,
+      zones: (region.zones || ['global']).slice(),
       lines: lines,
       sources: sources,
       recapBits: recapBits,
@@ -686,6 +719,11 @@
     if (state.lives.length) {
       var last = state.lives[state.lives.length - 1];
       var gap = rollGap(state.rng, last.deathYear);
+      /* 早年娃娃世后强制拉大间隔，让长命世有机会扛起一局 */
+      if (last.infantOnly && last.deathYear < (RULES.infantGapEarlyBefore || 800)) {
+        var boost = RULES.infantGapMinEarly || 70;
+        gap = Math.max(gap, boost + Math.floor(state.rng() * 50));
+      }
       var nextYear = last.deathYear + Math.max(1, gap);
       if (nextYear >= META.axisEnd) {
         state.ended = true;

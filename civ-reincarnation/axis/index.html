@@ -376,10 +376,9 @@
           break;
         }
         if (flashes.length) {
+          /* 短命世只掠过条，不堆空壳卡片 */
           renderFlashStrip(flashes);
-          flashes.forEach(function (f) { renderLife(f, { quiet: true, skipCompact: true }); });
-          compactOlder();
-          await sleep(Math.min(900, 280 + flashes.length * 40));
+          await sleep(Math.min(700, 220 + flashes.length * 35));
         }
         updateStatus();
         if (!life) {

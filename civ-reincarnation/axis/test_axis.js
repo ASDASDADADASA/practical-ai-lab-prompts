@@ -13,7 +13,9 @@ var BANNED_WORDS = [
 ];
 
 var FARM_LEAK = ['田埂', '麦收', '织布', '守铺', '油灯', '工牌', '车间', '上工', '教室', '饭盒'];
+var EAST_ASIA_MASH = ['竹筹', '火漆', '算盘', '福字', '春联', '重阳', '端午', '科举', '诏书', '驰道', '衙门', '年夜饭', '腊八', '粽子', '月饼', '龙灯'];
 var NON_FARM = { forage: 1, fish: 1, herd: 1, island: 1 };
+var NON_EAST = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1 };
 
 var report = [];
 var errors = 0;
@@ -100,6 +102,19 @@ for (var seed = 1; seed <= N; seed++) {
         }
       });
     }
+    var zones = life.zones || [];
+    var isNonEast = zones.length && zones.every(function (z) { return NON_EAST[z]; });
+    if (isNonEast) {
+      life.lines.forEach(function (ln) {
+        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'birth' || ln.kind === 'death') return;
+        EAST_ASIA_MASH.forEach(function (w) {
+          if (ln.text && ln.text.indexOf(w) >= 0) {
+            leakHits++;
+            fail('时代/区域串味「' + w + '」@' + life.regionLabel + ' seed=' + seed + ' kind=' + ln.kind);
+          }
+        });
+      });
+    }
   });
 }
 
@@ -179,6 +194,39 @@ for (var seedLeak = 1; seedLeak <= 40; seedLeak++) {
 info('非娃娃世 infant 泄漏 ' + infantLeak + ' / grownLives ' + grownLives);
 if (infantLeak) fail('非娃娃世串入幼年瞬间句 ' + infantLeak);
 else ok('非娃娃世无 infant 串味');
+
+/* 早年娃娃世不得压倒长命世（长命世应能扛场） */
+var earlyInf = 0;
+var earlyGrown = 0;
+var localWorldOk = 0;
+var localWorldBad = 0;
+for (var seedBal = 1; seedBal <= 60; seedBal++) {
+  var stBal = Eng.createState({ seed: seedBal });
+  Eng.runToModern(stBal, 500);
+  stBal.lives.forEach(function (life) {
+    if (life.birthYear < 0) {
+      if (life.infantOnly) earlyInf++;
+      else earlyGrown++;
+    }
+    if (!life.infantOnly && life.zones && life.zones.length) {
+      life.lines.forEach(function (ln) {
+        if (ln.kind !== 'world' || !ln.text) return;
+        /* 粗检：美洲落点不应常读到黄河/孔子类东亚洲旁白 */
+        if (life.zones.indexOf('americas') >= 0 || life.zones.indexOf('arctic') >= 0 || life.zones.indexOf('oceania') >= 0) {
+          if (/黄河|孔子|长安|汴河|科举/.test(ln.text)) localWorldBad++;
+          else localWorldOk++;
+        }
+      });
+    }
+  });
+}
+var earlyGrownShare = earlyInf + earlyGrown ? earlyGrown / (earlyInf + earlyGrown) : 0;
+info('早年长命世占比 ' + (100 * earlyGrownShare).toFixed(1) + '% (' + earlyGrown + '/' + (earlyInf + earlyGrown) + ')');
+if (earlyGrownShare < 0.45) fail('早年长命世过少，娃娃世仍压场 ' + (100 * earlyGrownShare).toFixed(1) + '%');
+else ok('早年长命世能扛场');
+info('区域世界旁白抽样 ok/bad ' + localWorldOk + '/' + localWorldBad);
+if (localWorldBad > localWorldOk * 0.25) fail('世界层区域串味过多 bad=' + localWorldBad);
+else ok('世界层区域本地化可接受');
 
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);

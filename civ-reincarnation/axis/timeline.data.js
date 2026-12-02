@@ -30,12 +30,14 @@
         { id: 'era', min: 90, max: 220 }
       ],
       /* 权重：早年压紧邻抬跨世；近世反过来。engine 按 progress 插值。 */
-      gapWeightsEarly: { near: 0.5, gen: 2.5, era: 8 },
+      gapWeightsEarly: { near: 0.2, gen: 2, era: 10 },
       gapWeightsLate: { near: 5, gen: 3, era: 1 },
       personHitDefault: 0.215, /* 产品定案：约五世遇一位真人层 */
       infantMaxAge: 5, /* 5 岁及以下走娃娃专属句 */
       grownDailyBeats: 5, /* 长命世日常拍数目标 */
       choiceMinAge: 14,
+      infantGapMinEarly: 95, /* 早年娃娃世后拉大间隔，让长命世扛场 */
+      infantGapEarlyBefore: 1100,
       /* 禁止写入死因池 */
       bannedDeathCauses: ['suicide', '自杀']
     },
@@ -82,40 +84,40 @@
      * birthFrom：本轴允许投胎的起始年（通常 max(axisStart, presentFrom)）
      */
     REGIONS: [
-      r('nile_valley', '尼罗河谷', -3000, -3000, ['garden', 'fish', 'farm'], '尼罗河谷定居农业与城邑传统久远（综述口径）'),
-      r('mesopotamia', '两河流域', -3000, -3000, ['garden', 'farm', 'herd'], '两河流域城邦与楔形文书传统'),
-      r('indus', '印度河流域', -3000, -2600, ['garden', 'farm', 'fish'], '印度河流域城市与后续文化层；早期文字性质有争议，writingFrom 取常见城市繁荣估'),
-      r('yellow_river', '黄河流域', -3000, -1400, ['garden', 'farm', 'herd'], '黄河中下游新石器至青铜聚落；甲骨文约晚商'),
-      r('yangtze', '长江中下游', -3000, -500, ['garden', 'fish', 'farm'], '长江中下游稻作与聚落；同期文字晚于黄河'),
-      r('sw_china_hills', '中国西南山地', -3000, null, ['forage', 'garden', 'herd'], '西南山地长期有人居住；中原史书记载晚且他称禁用，本轴从起点可投胎'),
-      r('aegean', '爱琴海沿岸', -3000, -1400, ['fish', 'garden', 'farm'], '爱琴海岛屿与沿岸聚落；线形文字等'),
-      r('anatolia', '安纳托利亚', -3000, -1700, ['herd', 'farm', 'garden'], '安纳托利亚高原定居与王国传统'),
-      r('levant', '东地中海沿岸', -3000, -3000, ['garden', 'farm', 'fish'], '东地中海沿岸城邑与字母传统'),
-      r('iran_plateau', '伊朗高原', -3000, -600, ['herd', 'farm', 'garden'], '伊朗高原牧农混合；阿契美尼德以降文书增多'),
-      r('central_asia_steppe', '中亚草原', -3000, null, ['herd', 'forage'], '欧亚草原牧猎人群长期活动；早期少同期本地文字'),
-      r('sahel', '萨赫勒', -3000, null, ['herd', 'forage', 'garden'], '萨赫勒带牧农与渔猎；早期少本地同期文字'),
-      r('west_africa_forest', '西非森林地带', -3000, null, ['forage', 'garden', 'fish'], '西非森林地带人群长期在场；早期少本地同期文字'),
-      r('east_africa_rift', '东非裂谷带', -3000, null, ['forage', 'herd', 'fish'], '东非裂谷带人群长期在场；早期少本地同期文字'),
-      r('southern_africa', '南部非洲高原', -3000, null, ['forage', 'herd'], '南部非洲高原采集与牧群；早期少本地同期文字'),
-      r('andes', '安第斯山地', -3000, null, ['garden', 'herd', 'forage'], '安第斯山地驯化与聚落；结绳等记录传统与拼音文字不同，本轴 writingFrom 留空以免冒充'),
-      r('mesoamerica', '中部美洲高地', -3000, -300, ['garden', 'farm', 'forage'], '中部美洲高地定居与农作物驯化；文字传统相对较晚'),
-      r('amazon_basin', '亚马孙流域', -3000, null, ['forage', 'fish', 'garden'], '亚马孙流域人群长期在场；早期无拼音文字传统'),
-      r('na_woodland', '北美林地', -3000, null, ['forage', 'fish', 'garden'], '北美东部林地人群长期在场；早期无拼音文字'),
-      r('arctic_coast', '北极沿岸', -3000, null, ['fish', 'forage'], '北极沿岸渔猎人群长期在场；早期无拼音文字', ['干冷', '起风', '落雪', '返潮']),
-      r('australia_arid', '澳大利亚干旱区', -3000, null, ['forage'], '澳大利亚大陆人群长期在场；早期无拼音文字', ['干热', '起风', '干冷', '扬尘']),
-      r('tasmania', '塔斯马尼亚', -3000, null, ['forage', 'fish'], '塔斯马尼亚人群长期在场；早期无拼音文字', ['落雨', '起风', '干冷', '返潮']),
-      r('new_guinea', '新几内亚高地', -3000, null, ['garden', 'forage'], '新几内亚高地园圃与采集；早期无拼音文字'),
-      r('pacific_islands', '太平洋岛群', -3000, null, ['island', 'fish', 'garden'], '太平洋岛屿航海定居（具体岛链年代宽估）；早期无拼音文字'),
-      r('japan_arch', '日本列岛', -3000, 500, ['fish', 'forage', 'garden'], '日本列岛绳文以降长期有人；汉字传入相对较晚'),
-      r('korea_pen', '朝鲜半岛', -3000, 400, ['garden', 'fish', 'farm'], '朝鲜半岛聚落长期有人；文字使用相对较晚'),
-      r('se_asia_mainland', '东南亚大陆', -3000, 600, ['garden', 'fish', 'forage'], '东南亚大陆稻作与河谷；碑铭传统相对较晚'),
-      r('se_asia_islands', '东南亚群岛', -3000, 700, ['island', 'fish', 'garden'], '东南亚群岛航海与园圃；文字传统相对较晚'),
-      r('europe_atlantic', '欧洲大西洋沿岸', -3000, -500, ['farm', 'fish', 'herd'], '欧洲大西洋沿岸农牧；本地字母传统晚于地中海'),
-      r('europe_central', '欧洲中部', -3000, -100, ['farm', 'herd', 'garden'], '欧洲中部农牧聚落；文字使用随古典世界扩展'),
-      r('scandinavia', '斯堪的纳维亚', -3000, 200, ['fish', 'forage', 'herd'], '斯堪的纳维亚渔猎牧；卢尼文等较晚', ['落雨', '起风', '干冷', '返潮']),
-      r('british_isles', '不列颠群岛', -3000, 100, ['farm', 'fish', 'herd'], '不列颠群岛农牧；罗马前后文字增多', ['落雨', '起风', '返潮', '干冷']),
-      r('caribbean', '加勒比诸岛', -3000, null, ['island', 'fish', 'garden'], '加勒比诸岛人群活动（具体迁徙年代宽估）；早期无拼音文字', ['闷热', '落雨', '起风', '返潮']),
-      r('madagascar', '马达加斯加', -500, null, ['island', 'garden', 'fish'], '马达加斯加人类定居年代取常见宽估约前一千纪中后叶；早期无拼音文字', ['闷热', '落雨', '起风', '干热'])
+      r('nile_valley', '尼罗河谷', -3000, -3000, ['garden', 'fish', 'farm'], '尼罗河谷定居农业与城邑传统久远（综述口径）', ['near_east', 'africa']),
+      r('mesopotamia', '两河流域', -3000, -3000, ['garden', 'farm', 'herd'], '两河流域城邦与楔形文书传统', ['near_east']),
+      r('indus', '印度河流域', -3000, -2600, ['garden', 'farm', 'fish'], '印度河流域城市与后续文化层；早期文字性质有争议，writingFrom 取常见城市繁荣估', ['south_asia']),
+      r('yellow_river', '黄河流域', -3000, -1400, ['garden', 'farm', 'herd'], '黄河中下游新石器至青铜聚落；甲骨文约晚商', ['east_asia']),
+      r('yangtze', '长江中下游', -3000, -500, ['garden', 'fish', 'farm'], '长江中下游稻作与聚落；同期文字晚于黄河', ['east_asia']),
+      r('sw_china_hills', '中国西南山地', -3000, null, ['forage', 'garden', 'herd'], '西南山地长期有人居住；中原史书记载晚且他称禁用，本轴从起点可投胎', ['east_asia']),
+      r('aegean', '爱琴海沿岸', -3000, -1400, ['fish', 'garden', 'farm'], '爱琴海岛屿与沿岸聚落；线形文字等', ['europe', 'near_east']),
+      r('anatolia', '安纳托利亚', -3000, -1700, ['herd', 'farm', 'garden'], '安纳托利亚高原定居与王国传统', ['near_east']),
+      r('levant', '东地中海沿岸', -3000, -3000, ['garden', 'farm', 'fish'], '东地中海沿岸城邑与字母传统', ['near_east']),
+      r('iran_plateau', '伊朗高原', -3000, -600, ['herd', 'farm', 'garden'], '伊朗高原牧农混合；阿契美尼德以降文书增多', ['near_east', 'steppe']),
+      r('central_asia_steppe', '中亚草原', -3000, null, ['herd', 'forage'], '欧亚草原牧猎人群长期活动；早期少同期本地文字', ['steppe']),
+      r('sahel', '萨赫勒', -3000, null, ['herd', 'forage', 'garden'], '萨赫勒带牧农与渔猎；早期少本地同期文字', ['africa']),
+      r('west_africa_forest', '西非森林地带', -3000, null, ['forage', 'garden', 'fish'], '西非森林地带人群长期在场；早期少本地同期文字', ['africa']),
+      r('east_africa_rift', '东非裂谷带', -3000, null, ['forage', 'herd', 'fish'], '东非裂谷带人群长期在场；早期少本地同期文字', ['africa']),
+      r('southern_africa', '南部非洲高原', -3000, null, ['forage', 'herd'], '南部非洲高原采集与牧群；早期少本地同期文字', ['africa']),
+      r('andes', '安第斯山地', -3000, null, ['garden', 'herd', 'forage'], '安第斯山地驯化与聚落；结绳等记录传统与拼音文字不同，本轴 writingFrom 留空以免冒充', ['americas']),
+      r('mesoamerica', '中部美洲高地', -3000, -300, ['garden', 'farm', 'forage'], '中部美洲高地定居与农作物驯化；文字传统相对较晚', ['americas']),
+      r('amazon_basin', '亚马孙流域', -3000, null, ['forage', 'fish', 'garden'], '亚马孙流域人群长期在场；早期无拼音文字传统', ['americas']),
+      r('na_woodland', '北美林地', -3000, null, ['forage', 'fish', 'garden'], '北美东部林地人群长期在场；早期无拼音文字', ['americas']),
+      r('arctic_coast', '北极沿岸', -3000, null, ['fish', 'forage'], '北极沿岸渔猎人群长期在场；早期无拼音文字', ['arctic'], ['干冷', '起风', '落雪', '返潮']),
+      r('australia_arid', '澳大利亚干旱区', -3000, null, ['forage'], '澳大利亚大陆人群长期在场；早期无拼音文字', ['oceania'], ['干热', '起风', '干冷', '扬尘']),
+      r('tasmania', '塔斯马尼亚', -3000, null, ['forage', 'fish'], '塔斯马尼亚人群长期在场；早期无拼音文字', ['oceania'], ['落雨', '起风', '干冷', '返潮']),
+      r('new_guinea', '新几内亚高地', -3000, null, ['garden', 'forage'], '新几内亚高地园圃与采集；早期无拼音文字', ['oceania']),
+      r('pacific_islands', '太平洋岛群', -3000, null, ['island', 'fish', 'garden'], '太平洋岛屿航海定居（具体岛链年代宽估）；早期无拼音文字', ['oceania', 'pacific']),
+      r('japan_arch', '日本列岛', -3000, 500, ['fish', 'forage', 'garden'], '日本列岛绳文以降长期有人；汉字传入相对较晚', ['east_asia']),
+      r('korea_pen', '朝鲜半岛', -3000, 400, ['garden', 'fish', 'farm'], '朝鲜半岛聚落长期有人；文字使用相对较晚', ['east_asia']),
+      r('se_asia_mainland', '东南亚大陆', -3000, 600, ['garden', 'fish', 'forage'], '东南亚大陆稻作与河谷；碑铭传统相对较晚', ['se_asia']),
+      r('se_asia_islands', '东南亚群岛', -3000, 700, ['island', 'fish', 'garden'], '东南亚群岛航海与园圃；文字传统相对较晚', ['se_asia', 'pacific']),
+      r('europe_atlantic', '欧洲大西洋沿岸', -3000, -500, ['farm', 'fish', 'herd'], '欧洲大西洋沿岸农牧；本地字母传统晚于地中海', ['europe']),
+      r('europe_central', '欧洲中部', -3000, -100, ['farm', 'herd', 'garden'], '欧洲中部农牧聚落；文字使用随古典世界扩展', ['europe']),
+      r('scandinavia', '斯堪的纳维亚', -3000, 200, ['fish', 'forage', 'herd'], '斯堪的纳维亚渔猎牧；卢尼文等较晚', ['europe', 'arctic'], ['落雨', '起风', '干冷', '返潮']),
+      r('british_isles', '不列颠群岛', -3000, 100, ['farm', 'fish', 'herd'], '不列颠群岛农牧；罗马前后文字增多', ['europe'], ['落雨', '起风', '返潮', '干冷']),
+      r('caribbean', '加勒比诸岛', -3000, null, ['island', 'fish', 'garden'], '加勒比诸岛人群活动（具体迁徙年代宽估）；早期无拼音文字', ['americas', 'pacific'], ['闷热', '落雨', '起风', '返潮']),
+      r('madagascar', '马达加斯加', -500, null, ['island', 'garden', 'fish'], '马达加斯加人类定居年代取常见宽估约前一千纪中后叶；早期无拼音文字', ['africa', 'pacific'], ['闷热', '落雨', '起风', '干热'])
     ],
 
     /* 词表：按生计／时代。程序只按 id 取，不写死具体词。 */
@@ -330,8 +332,8 @@
         credibility: 'modeled',
         basis: '粗估分年龄死亡概率，仅供本局抽样，不是历史生命表原样。',
         bands: [
-          { maxAge: 1, p: 0.22 },
-          { maxAge: 5, p: 0.06 },
+          { maxAge: 1, p: 0.14 },
+          { maxAge: 5, p: 0.04 },
           { maxAge: 15, p: 0.02 },
           { maxAge: 40, p: 0.015 },
           { maxAge: 60, p: 0.03 },
@@ -341,16 +343,16 @@
       },
       early: {
         credibility: 'modeled',
-        basis: '轴前段婴儿与儿童死亡概率抬高的粗估，非史实逐年值。',
+        basis: '轴前段婴儿与儿童死亡仍偏高的粗估（已再下调，使长命世能扛早年场次），非史实逐年值。',
         beforeYear: 1543,
         bands: [
-          { maxAge: 1, p: 0.27 },
-          { maxAge: 5, p: 0.08 },
-          { maxAge: 15, p: 0.025 },
-          { maxAge: 40, p: 0.018 },
-          { maxAge: 60, p: 0.035 },
-          { maxAge: 80, p: 0.09 },
-          { maxAge: 100, p: 0.22 }
+          { maxAge: 1, p: 0.13 },
+          { maxAge: 5, p: 0.038 },
+          { maxAge: 15, p: 0.022 },
+          { maxAge: 40, p: 0.016 },
+          { maxAge: 60, p: 0.032 },
+          { maxAge: 80, p: 0.085 },
+          { maxAge: 100, p: 0.2 }
         ]
       },
       late: {
@@ -373,7 +375,7 @@
     CONTENT: {}
   };
 
-  function r(id, label, presentFrom, writingFrom, livelihoods, basis, weather) {
+  function r(id, label, presentFrom, writingFrom, livelihoods, basis, zones, weather) {
     var axisStart = -3000;
     var birthFrom = presentFrom < axisStart ? axisStart : presentFrom;
     var row = {
@@ -383,7 +385,8 @@
       writingFrom: writingFrom,
       birthFrom: birthFrom,
       livelihoods: livelihoods,
-      basis: basis
+      basis: basis,
+      zones: zones || ['global']
     };
     if (weather && weather.length) row.weather = weather;
     return row;
