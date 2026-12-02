@@ -99,13 +99,23 @@
 
   function rollGap(rng, fromYear) {
     var w = gapWeightsAt(fromYear);
+    var remain = META.axisEnd - fromYear;
+    if (remain <= 0) return 0;
+    /* 近世／短轴：压短间隔，避免 1900 开局两世就空 */
+    if (fromYear >= 1850 || remain <= 160) {
+      if (rng() < 0.82) {
+        return Math.min(remain, 1 + Math.floor(rng() * 7));
+      }
+      return Math.min(remain, 8 + Math.floor(rng() * 14));
+    }
+    if (fromYear >= 1700 || remain <= 280) {
+      w = { near: Math.max(w.near, 6), gen: Math.max(w.gen, 3), era: Math.min(w.era, 1.2) };
+    }
     var tiers = RULES.gapTiers.map(function (t) {
       return { tier: t, weight: w[t.id] || 1 };
     });
     var chosen = pickWeighted(rng, tiers, function (x) { return x.weight; }).tier;
     var span = chosen.min + Math.floor(rng() * (chosen.max - chosen.min + 1));
-    var remain = META.axisEnd - fromYear;
-    if (remain <= 0) return 0;
     return Math.min(span, remain);
   }
 
@@ -132,6 +142,15 @@
       age++;
       /* 轴尾：活到 axisEnd 那年为止 */
       if (birthYear + age >= META.axisEnd) break;
+    }
+    /* 近世短轴：压寿命，避免 1900 开局两世长寿就把整段吃光 */
+    if (birthYear >= 1850 && age > 0) {
+      var remainLife = META.axisEnd - birthYear;
+      var softMax = birthYear >= 1900 ? 28 : 36;
+      if (remainLife <= 100) softMax = Math.min(softMax, Math.max(14, Math.floor(remainLife * 0.32)));
+      if (age > softMax && rng() < 0.88) {
+        age = Math.max(5, Math.min(age, Math.floor(softMax * (0.42 + rng() * 0.58))));
+      }
     }
     return {
       ageAtDeath: age,
@@ -279,13 +298,13 @@
     return true;
   }
 
-  /* 地形串味：内陆落点不读礁盘潮池浅滩／珊瑚网 */
+  /* 地形串味：内陆落点不读礁盘潮池浅滩／珊瑚网／码头收帆 */
   function terrainOk(item, ctx) {
     if (!item || !item.text) return true;
     var t = item.text;
     var zs = ctx.zones || [];
     var rid = ctx.regionId;
-    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒|珊瑚|礁缘|潮间带/.test(t)) {
+    if (/礁盘|环礁|潮间带|潟湖|舷外支架|环礁口|潮池|浅滩|帽贝|潮退礁|海岸堡垒|珊瑚|礁缘|潮间带|码头|收帆|躲潮|礁边/.test(t)) {
       if (INLAND_DRY_IDS[rid]) return false;
       return zs.indexOf('pacific') >= 0 || zs.indexOf('oceania') >= 0 || zs.indexOf('se_asia') >= 0 ||
         rid === 'caribbean' || rid === 'madagascar' || rid === 'nile_valley' || rid === 'levant' ||
@@ -295,15 +314,76 @@
     return true;
   }
 
+  /* 生计×区域串味：日常／暖意／抉择不得把东亚玩具、帆角救漂、田头农具甩到错人生 */
+  var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道/;
+  var SAIL_ISLAND_MARK = /帆角|信风|救漂葫芦|舷外|环礁|晒鱼|潮退|救漂|出海的人把帆|迎来的信风/;
+  var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺/;
+  var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
+  var EAST_ZONE = { east_asia: 1, se_asia: 1 };
+  var SAIL_ZONE = { pacific: 1, oceania: 1, se_asia: 1 };
+  var NON_EAST_ZONE = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1, europe: 1 };
+
+  function livelihoodOk(item, ctx, kind) {
+    if (!item || !item.text) return true;
+    if (kind === 'world' || kind === 'people') return true;
+    var t = item.text;
+    var zs = ctx.zones || [];
+    var livs = ctx.livelihoods || [];
+    var liv = livs[0] || '';
+    var hasEast = zs.some(function (z) { return EAST_ZONE[z]; });
+    var allNonEast = zs.length && zs.every(function (z) { return NON_EAST_ZONE[z]; });
+    /* 帆航句只给岛礁／渔猎生计，避免高地园圃人生「把帆角转向信风」 */
+    var sailOk = liv === 'island' || liv === 'fish';
+    var farmOk = liv === 'farm' || liv === 'garden';
+    var huntOk = liv === 'forage' || liv === 'hunt' || liv === 'herd';
+
+    if (EAST_SETTLED_MARK.test(t)) {
+      if (allNonEast) return false;
+      if (!hasEast && zs.indexOf('global') < 0) return false;
+      if (zs.indexOf('arctic') >= 0) return false;
+    }
+    if (SAIL_ISLAND_MARK.test(t) && !sailOk) return false;
+    if (FARM_FIELD_MARK.test(t) && !farmOk && (liv === 'forage' || liv === 'fish' || liv === 'herd' || liv === 'island' || liv === 'hunt')) {
+      return false;
+    }
+    if (HUNT_WILD_MARK.test(t) && farmOk && !huntOk) return false;
+    return true;
+  }
+
+  function scrubChoicePrompt(text) {
+    return stripEndPunct(String(text || '')
+      .replace(/你必须立刻定夺[。．!！]?/g, '')
+      .replace(/必须立刻定夺/g, '得选一次')
+      .replace(/请立刻做出选择[。．!！]?/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim()) || '这一世你得选一次';
+  }
+
   function cleanRecapBit(bit) {
     bit = String(bit || '').replace(/[，、。．.!！？?\s]+$/g, '').trim();
-    if (!bit || bit.length < 2 || bit.length > 10) return '';
+    if (!bit || bit.length < 2 || bit.length > 8) return '';
     /* 半截散文／带逗号的切片不得进印记 */
     if (/[，、。；;]/.test(bit)) return '';
-    if (/(把最后一口|被选去远|被咬开|要把|去远|陶瓮里|铁渣堆|葡萄园)$/.test(bit)) return '';
-    if (/[的地得把在去了与和比里]$/.test(bit) && bit.length >= 5) return '';
+    if (/(把最后一口|被选去远|被咬开|要把|去远|陶瓮里|铁渣堆|葡萄园|涌进站|主张今夜|猎队有人)$/.test(bit)) return '';
+    if (/^(涌进站|主张今夜|猎队有人|一夜)$/.test(bit)) return '';
+    if (/[的地得把在去了与和比里]$/.test(bit) && bit.length >= 4) return '';
     if (/^(一点暖|普通的一日|寻常一日|传闻中的人|童年一刻|幼时一瞬|一点温|旧物)$/.test(bit)) return '';
+    /* 缺主语的动词残片 */
+    if (/^(涌进|主张|被选|把最后)/.test(bit)) return '';
     return bit;
+  }
+
+  function pickDeathText(rng, state, region, year, livelihood) {
+    var list = TEMPLATES.death || ['你合上眼。'];
+    var fill = function (t) { return fillSlots(rng, t, region, year, livelihood); };
+    var unused = list.filter(function (t) {
+      var filled = fill(t);
+      return !(state.usedContentTexts && state.usedContentTexts[filled]);
+    });
+    var raw = pick(rng, unused.length ? unused : list);
+    var text = fill(raw);
+    if (state.usedContentTexts) state.usedContentTexts[text] = true;
+    return text;
   }
 
   function hasWriting(region, year) {
@@ -364,14 +444,16 @@
     }
     var pool = contentPool(ctx.segmentId, kind).filter(function (item) {
       return idFree(item) && textFree(item) && stageOk(item) && whenOk(item.when, ctx) &&
-        eraTextOk(item, ctx) && terrainOk(item, ctx) && !placeConflict(item.text, ctx.regionId);
+        eraTextOk(item, ctx) && terrainOk(item, ctx) && livelihoodOk(item, ctx, kind) &&
+        !placeConflict(item.text, ctx.regionId);
     });
     if (!pool.length) {
       /* 正文已用尽时：仍避本世 id，且继续禁止 infant 串味与地名串味 */
       pool = contentPool(ctx.segmentId, kind).filter(function (item) {
         if (usedIds[item.id]) return false;
         return stageOk(item) && whenOk(item.when, ctx) && eraTextOk(item, ctx) &&
-          terrainOk(item, ctx) && !placeConflict(item.text, ctx.regionId);
+          terrainOk(item, ctx) && livelihoodOk(item, ctx, kind) &&
+          !placeConflict(item.text, ctx.regionId);
       });
     }
     if (!pool.length) return null;
@@ -382,6 +464,14 @@
         return item.credibility === 'fact' && item.source;
       });
       if (facts.length && rng() < 0.7) pool = facts;
+      /* 压低通史讲义感：优先带身体／现场痕迹的句子 */
+      var sensory = pool.filter(function (item) {
+        var t = item.text || '';
+        if (/（具体年代宽估）|通史综述|考古综述/.test(t)) return false;
+        return /你|手|脚|听见|看见|气味|夜里|火旁|河岸|路旁|门口|窗外|耳边|肩|汗/.test(t) ||
+          t.length < 42;
+      });
+      if (sensory.length && rng() < 0.62) pool = sensory;
     }
     if (preferStage) {
       var staged = pool.filter(function (item) { return item.stage === preferStage; });
@@ -430,13 +520,15 @@
     return fillSlots(rng, pick(rng, list), region, year);
   }
 
-  function appendChoiceOutcome(life, state, rng, choice, opt, chAge, region, birthYear, livelihood, fill) {
+  function appendChoiceOutcome(life, state, rng, choice, opt, chAge, region, birthYear, livelihood, fill, promptText) {
     var consequence = fill(opt.consequence, birthYear + chAge);
     var optText = stripEndPunct(fill(opt.text, birthYear + chAge));
+    var prompt = scrubChoicePrompt(promptText || (choice && choice.text ? fill(choice.text, birthYear + chAge) : ''));
     life.lines.push({
       kind: 'choice',
       age: chAge,
       text: optText + '，' + stripEndPunct(consequence) + '。',
+      prompt: prompt,
       id: choice.id,
       optionId: opt.id,
       tags: opt.tags || []
@@ -463,66 +555,74 @@
 
   function finishLifeTail(life, state, rng, region, birthYear, ageAtDeath, deathYear, fill, deferChoice, used, ctxBase) {
     var tags = life.tags || [];
-    /* 抉择：可延后给 UI 交互；长命世可先落一记中年抉择，再挂开局抉择 */
-    var openChoice = null;
+    /* 抉择：可延后给 UI；长命世两记都进队列，禁止静默半抉 */
+    var openQueue = [];
+    function makeOpen(choice, atAge) {
+      var prompt = scrubChoicePrompt(fill(choice.text || '这一世你得选一次', birthYear + atAge));
+      return {
+        id: choice.id,
+        age: atAge,
+        prompt: prompt,
+        options: choice.options.map(function (o) {
+          return {
+            id: o.id,
+            text: fill(o.text, birthYear + atAge),
+            consequence: fill(o.consequence, birthYear + atAge),
+            tags: o.tags || []
+          };
+        }),
+        _raw: choice
+      };
+    }
     if (ageAtDeath >= (RULES.choiceMinAge || 14)) {
       function rollChoice(atAge) {
         return pickContent(rng, 'choices', Object.assign({}, ctxBase, { age: atAge, tags: tags }), used);
       }
-      /* 长命：先自动落一记较早抉择，增加场次密度 */
       if (ageAtDeath >= 40) {
         var earlyAge = Math.min(Math.max(16, Math.floor(ageAtDeath * 0.35)), ageAtDeath - 2);
         var earlyChoice = rollChoice(earlyAge);
         if (earlyChoice && earlyChoice.options && earlyChoice.options.length >= 2) {
-          var earlyOpt = pick(rng, earlyChoice.options);
-          appendChoiceOutcome(life, state, rng, earlyChoice, earlyOpt, earlyAge, region, birthYear, life.livelihood, fill);
+          if (deferChoice) openQueue.push(makeOpen(earlyChoice, earlyAge));
+          else {
+            var earlyOpt = pick(rng, earlyChoice.options);
+            appendChoiceOutcome(life, state, rng, earlyChoice, earlyOpt, earlyAge, region, birthYear, life.livelihood, fill);
+          }
         }
       }
       var chAge = Math.min(Math.floor(ageAtDeath * 0.72), ageAtDeath - 1);
       var choice = rollChoice(chAge);
       if (choice && choice.options && choice.options.length >= 2) {
-        var prompt = fill(choice.text || '这一世你得选一次', birthYear + chAge);
-        openChoice = {
-          id: choice.id,
-          age: chAge,
-          prompt: stripEndPunct(prompt),
-          options: choice.options.map(function (o) {
-            return {
-              id: o.id,
-              text: fill(o.text, birthYear + chAge),
-              consequence: fill(o.consequence, birthYear + chAge),
-              tags: o.tags || []
-            };
-          }),
-          _raw: choice
-        };
-        if (!deferChoice) {
+        if (deferChoice) openQueue.push(makeOpen(choice, chAge));
+        else {
           var opt = pick(rng, choice.options);
           appendChoiceOutcome(life, state, rng, choice, opt, chAge, region, birthYear, life.livelihood, fill);
-          openChoice = null;
         }
       }
     }
 
-    IMPRINTS.forEach(function (im) {
-      if (state.imprints[im.id] !== true) return;
-      if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
-        life.lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
-        var imBit = cleanRecapBit(im.recap);
-        if (imBit && life.recapBits.indexOf(imBit) < 0) life.recapBits.push(imBit);
-        state.imprints[im.id] = 'shown';
-      }
-    });
+    function pushImprints() {
+      IMPRINTS.forEach(function (im) {
+        if (state.imprints[im.id] !== true) return;
+        if ((im.readIn || []).indexOf('daily') >= 0 || (im.readIn || []).indexOf('warm') >= 0) {
+          life.lines.push({ kind: 'imprint', age: null, text: im.text, id: im.id });
+          var imBit = cleanRecapBit(im.recap);
+          if (imBit && life.recapBits.indexOf(imBit) < 0) life.recapBits.push(imBit);
+          state.imprints[im.id] = 'shown';
+        }
+      });
+    }
 
-    if (!openChoice) {
+    if (!openQueue.length) {
+      pushImprints();
       life.lines.push({
         kind: 'death',
         age: ageAtDeath,
-        text: fill(pick(rng, TEMPLATES.death || ['你合上眼。']), deathYear)
+        text: pickDeathText(rng, state, region, deathYear, life.livelihood)
       });
       life.complete = true;
     } else {
-      life.openChoice = openChoice;
+      life.openChoiceQueue = openQueue;
+      life.openChoice = openQueue[0];
       life.complete = false;
       life._deathYear = deathYear;
       life._ageAtDeath = ageAtDeath;
@@ -663,8 +763,10 @@
         }
       }
 
-      /* 日常多拍：覆盖少年→壮年 */
+      /* 日常多拍：覆盖少年→壮年；近世略加厚，弥补短轴局 */
       var beats = RULES.grownDailyBeats || 4;
+      var eraN = parseInt(String(segs.id || '').replace(/^s/, ''), 10) || 1;
+      if (eraN >= 21 && ageAtDeath >= 25) beats = Math.max(beats, 6);
       if (ageAtDeath < 18) beats = Math.min(beats, 2);
       else if (ageAtDeath < 35) beats = Math.min(beats, 3);
       var fracs = [0.28, 0.42, 0.58, 0.72, 0.85];
@@ -809,12 +911,32 @@
     var fill = function (text, year) {
       return fillSlots(state.rng, text, region, year, life.livelihood);
     };
-    appendChoiceOutcome(life, state, state.rng, oc._raw || { id: oc.id, recap: null }, {
+    appendChoiceOutcome(life, state, state.rng, oc._raw || { id: oc.id, recap: null, text: oc.prompt }, {
       id: opt.id,
       text: opt.text,
       consequence: opt.consequence,
       tags: opt.tags || []
-    }, oc.age, region, life.birthYear, life.livelihood, fill);
+    }, oc.age, region, life.birthYear, life.livelihood, fill, oc.prompt);
+
+    function sortLifeLines() {
+      life.lines.sort(function (a, b) {
+        var rank = function (ln) {
+          if (ln.kind === 'birth') return -1;
+          if (ln.kind === 'death') return 1000;
+          if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'imprint') return 900;
+          return ln.age == null ? 500 : ln.age;
+        };
+        return rank(a) - rank(b);
+      });
+    }
+
+    /* 队列里还有下一记抉择：先不写终局，继续交互 */
+    if (life.openChoiceQueue && life.openChoiceQueue.length > 1) {
+      life.openChoiceQueue.shift();
+      life.openChoice = life.openChoiceQueue[0];
+      sortLifeLines();
+      return life;
+    }
 
     IMPRINTS.forEach(function (im) {
       if (state.imprints[im.id] !== true) return;
@@ -829,18 +951,11 @@
     life.lines.push({
       kind: 'death',
       age: life.ageAtDeath,
-      text: fill(pick(state.rng, TEMPLATES.death || ['你合上眼。']), life.deathYear)
+      text: pickDeathText(state.rng, state, region, life.deathYear, life.livelihood)
     });
-    life.lines.sort(function (a, b) {
-      var rank = function (ln) {
-        if (ln.kind === 'birth') return -1;
-        if (ln.kind === 'death') return 1000;
-        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'imprint') return 900;
-        return ln.age == null ? 500 : ln.age;
-      };
-      return rank(a) - rank(b);
-    });
+    sortLifeLines();
     life.openChoice = null;
+    life.openChoiceQueue = null;
     life.complete = true;
     delete life._raw;
     return life;
@@ -911,11 +1026,13 @@
   }
 
   function endNow(state) {
-    /* 未完成抉择的一世：随机收束后果再结束 */
+    /* 未完成抉择的一世：把队列抉择随机收束再结束 */
     if (state.lives.length) {
       var last = state.lives[state.lives.length - 1];
-      if (last && last.complete === false && last.openChoice) {
+      var guard = 0;
+      while (last && last.complete === false && last.openChoice && guard < 8) {
         resolveChoice(state, last.openChoice.options[0].id);
+        guard++;
       }
     }
     state.ended = true;

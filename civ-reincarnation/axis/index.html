@@ -25,8 +25,8 @@
       color: var(--ink);
       min-height: 100vh;
     }
-    html { scroll-padding-top: 5.5rem; }
-    main { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 6.5rem; }
+    html { scroll-padding-top: 0.5rem; }
+    main { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
     h1 {
       font-weight: 600;
       font-size: clamp(1.55rem, 4vw, 1.85rem);
@@ -47,8 +47,10 @@
       padding: 0.65rem 0 0.85rem; background: var(--bg);
       box-shadow: 0 8px 12px -10px rgba(28, 26, 22, 0.35);
     }
+    .actions .more-actions { display: contents; }
     body.is-ended .actions { position: static; box-shadow: none; }
     body.is-ended .actions .play-only { display: none; }
+    body.is-ended #btn-toggle-more { display: none; }
     button {
       font: inherit; border: 1px solid var(--ink); background: transparent; color: var(--ink);
       padding: 0.55rem 0.9rem; cursor: pointer;
@@ -120,9 +122,21 @@
       font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 200ms ease; z-index: 50;
     }
     .toast.show { opacity: 1; }
+    @media (min-width: 561px) {
+      #btn-toggle-more { display: none; }
+    }
     @media (max-width: 560px) {
-      main { padding: 1.25rem 1rem 7rem; }
-      button { padding: 0.5rem 0.7rem; font-size: 0.92rem; }
+      main { padding: 1rem 0.9rem 4.5rem; }
+      button { padding: 0.62rem 0.85rem; font-size: 0.95rem; min-height: 44px; }
+      .actions {
+        position: static; box-shadow: none; padding: 0.35rem 0 0.75rem;
+        gap: 0.4rem;
+      }
+      .actions .more-actions { display: none; width: 100%; flex-wrap: wrap; gap: 0.4rem; }
+      .actions.expanded .more-actions { display: flex; }
+      .status { font-size: 0.82rem; gap: 0.45rem 0.85rem; }
+      .modal-back { align-items: center; padding: 0.75rem; }
+      .modal { max-height: min(78vh, 560px); overflow: auto; }
     }
   </style>
 </head>
@@ -142,11 +156,15 @@
       <button class="primary play-only" id="btn-next" type="button">再转一世</button>
       <button class="play-only" id="btn-end" type="button">就此收束</button>
       <button class="play-only" id="btn-modern" type="button">一路到现代</button>
-      <button id="btn-restart" type="button">重新从文明之初</button>
-      <button id="btn-from1900" type="button">从1900另开</button>
-      <button id="btn-new" type="button">再开一局</button>
-      <button id="btn-copy" type="button">复制本局链接</button>
+      <button id="btn-toggle-more" type="button" aria-expanded="false">更多</button>
+      <div class="more-actions" id="more-actions">
+        <button id="btn-restart" type="button">重新从文明之初</button>
+        <button id="btn-from1900" type="button">从1900另开</button>
+        <button id="btn-new" type="button">再开一局</button>
+        <button id="btn-copy" type="button">复制本局链接</button>
+      </div>
     </div>
+    <p class="hint" id="share-hint" style="margin-top:0">链接只记住种子与开局年；进度不自动保存，收束后才会写入本机回顾。</p>
 
     <div id="lives"></div>
 
@@ -301,7 +319,12 @@
         });
         $('lives').appendChild(el);
         if (!opts.skipCompact) compactOlder();
-        if (!opts.quiet) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (!opts.quiet && life.index === 1) {
+          /* 首世：滚到卡片，但不把标题顶出视口 */
+          try { window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' }); } catch (e) {}
+        } else if (!opts.quiet) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
         return el;
       }
 
@@ -315,6 +338,9 @@
         var age = (ln.age != null && ln.kind !== 'birth' && ln.kind !== 'world' && ln.kind !== 'people')
           ? ('<span class="age">' + ln.age + '岁</span>') : '';
         li.innerHTML = (label ? '<span class="tag">[' + label + ']</span>' : '') + age + escapeHtml(ln.text);
+        if (ln.kind === 'choice' && ln.prompt) {
+          li.innerHTML += '<div class="source">当时：' + escapeHtml(ln.prompt) + '</div>';
+        }
         if (ln.source) {
           li.innerHTML += '<div class="source">出处：' + escapeHtml(ln.source) + '</div>';
         } else if (ln.approx && (ln.credibility === 'approx' || ln.kind === 'world' || ln.kind === 'people')) {
@@ -341,7 +367,9 @@
         if (!oc) return;
         busy = true;
         setEnded(state.ended);
-        $('choice-prompt').textContent = (oc.age != null ? oc.age + '岁 · ' : '') + oc.prompt;
+        var qLeft = (life.openChoiceQueue && life.openChoiceQueue.length) || 1;
+        var qNote = qLeft > 1 ? ('（本世还剩 ' + qLeft + ' 记抉择）') : '';
+        $('choice-prompt').textContent = (oc.age != null ? oc.age + '岁 · ' : '') + oc.prompt + qNote;
         var box = $('choice-opts');
         box.innerHTML = '';
         oc.options.forEach(function (opt) {
@@ -350,10 +378,14 @@
           b.textContent = opt.text;
           b.onclick = function () {
             Eng.resolveChoice(state, opt.id);
-            $('choice-modal').classList.remove('show');
-            busy = false;
             refreshLifeCard(life);
             updateStatus();
+            if (life.openChoice && !life.complete) {
+              showChoice(life);
+              return;
+            }
+            $('choice-modal').classList.remove('show');
+            busy = false;
             setEnded(state.ended);
             if (state.ended) showRecap();
           };
@@ -515,8 +547,24 @@
         syncUrl();
         updateStatus();
         setEnded(false);
+        try { window.scrollTo(0, 0); } catch (e) {}
         playNext();
       }
+
+      function confirmAbandon(thenFresh) {
+        if (state && state.lives && state.lives.length && !state.ended) {
+          if (!window.confirm('当前进度尚未收束写入回顾。确定另开？链接只会记住种子与开局年。')) return;
+          try { saveHistory(); } catch (e) {}
+        }
+        thenFresh();
+      }
+
+      $('btn-toggle-more').onclick = function () {
+        var bar = $('actions');
+        var on = bar.classList.toggle('expanded');
+        $('btn-toggle-more').setAttribute('aria-expanded', on ? 'true' : 'false');
+        $('btn-toggle-more').textContent = on ? '收起' : '更多';
+      };
 
       $('btn-next').onclick = function () { playNext(); };
       $('btn-end').onclick = function () {
@@ -530,10 +578,12 @@
         setEnded(false);
         if (state.lives.length) {
           var last = state.lives[state.lives.length - 1];
-          if (last && last.complete === false && last.openChoice) {
+          var g = 0;
+          while (last && last.complete === false && last.openChoice && g < 8) {
             Eng.resolveChoice(state, last.openChoice.options[0].id);
-            refreshLifeCard(last);
+            g++;
           }
+          if (last) refreshLifeCard(last);
         }
         var guard = 0;
         var flashBuf = [];
@@ -559,14 +609,22 @@
         setEnded(true);
         toast('已走到现代 · 共 ' + state.lives.length + ' 世');
       };
-      $('btn-restart').onclick = function () { fresh({ startYear: Eng.META.axisStart }); };
-      $('btn-from1900').onclick = function () { fresh({ startYear: 1900 }); };
-      $('btn-new').onclick = function () { fresh(); };
+      $('btn-restart').onclick = function () {
+        confirmAbandon(function () { fresh({ startYear: Eng.META.axisStart }); });
+      };
+      $('btn-from1900').onclick = function () {
+        confirmAbandon(function () { fresh({ startYear: 1900 }); });
+      };
+      $('btn-new').onclick = function () {
+        confirmAbandon(function () { fresh(); });
+      };
       $('btn-copy').onclick = function () {
         syncUrl();
         var url = location.href;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(function () { toast('已复制本局链接'); }).catch(function () { toast(url); });
+          navigator.clipboard.writeText(url).then(function () {
+            toast('已复制链接（只含种子与开局年）');
+          }).catch(function () { toast(url); });
         } else toast(url);
       };
       $('btn-share-card').onclick = function () {

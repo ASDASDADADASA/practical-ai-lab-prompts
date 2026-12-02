@@ -13,8 +13,10 @@ var BANNED_WORDS = [
 ];
 
 var FARM_LEAK = ['田埂', '麦收', '织布', '守铺', '油灯', '工牌', '车间', '上工', '教室', '饭盒'];
-var EAST_ASIA_MASH = ['竹筹', '火漆', '算盘', '福字', '春联', '重阳', '端午', '科举', '诏书', '驰道', '衙门', '年夜饭', '腊八', '粽子', '月饼', '龙灯'];
+var EAST_ASIA_MASH = ['竹筹', '火漆', '算盘', '福字', '春联', '重阳', '端午', '科举', '诏书', '驰道', '衙门', '年夜饭', '腊八', '粽子', '月饼', '龙灯', '纺锤', '鸡毛掸', '社戏', '通事', '私塾', '竹马'];
+var SAIL_MASH = ['帆角', '信风', '救漂葫芦', '迎来的信风'];
 var NON_FARM = { forage: 1, fish: 1, herd: 1, island: 1 };
+var NON_SAIL = { farm: 1, garden: 1, herd: 1, forage: 1, hunt: 1 };
 var NON_EAST = { americas: 1, africa: 1, oceania: 1, arctic: 1, pacific: 1, steppe: 1 };
 
 var report = [];
@@ -115,6 +117,18 @@ for (var seed = 1; seed <= N; seed++) {
           if (ln.text && ln.text.indexOf(w) >= 0) {
             leakHits++;
             fail('时代/区域串味「' + w + '」@' + life.regionLabel + ' seed=' + seed + ' kind=' + ln.kind);
+          }
+        });
+      });
+    }
+    var isNonSail = life.livelihood && NON_SAIL[life.livelihood];
+    if (isNonSail) {
+      life.lines.forEach(function (ln) {
+        if (ln.kind === 'world' || ln.kind === 'people' || ln.kind === 'birth' || ln.kind === 'death') return;
+        SAIL_MASH.forEach(function (w) {
+          if (ln.text && ln.text.indexOf(w) >= 0) {
+            leakHits++;
+            fail('帆航串味「' + w + '」@' + life.regionLabel + '/' + life.livelihood + ' seed=' + seed);
           }
         });
       });
@@ -294,8 +308,11 @@ info('世界层超前串味 ' + worldEraBad);
 if (worldEraBad) fail('世界层时代超前 ' + worldEraBad);
 else ok('世界层时代闸可接受');
 
-/* 手点抉择路径：轴尾不得在距现代仍远时收束 */
+/* 手点抉择路径：轴尾不得在距现代仍远时收束；队列抉择须全部点完 */
 var earlyEnd = 0;
+var silentChoice = 0;
+var interactiveDual = 0;
+var interactiveLong = 0;
 for (var seedE = 1; seedE <= 40; seedE++) {
   var stE = Eng.createState({ seed: seedE });
   var g = 0;
@@ -303,16 +320,31 @@ for (var seedE = 1; seedE <= 40; seedE++) {
     var lifeE = Eng.nextLife(stE, { deferChoice: true });
     if (!lifeE) break;
     if (lifeE.openChoice) {
-      Eng.resolveChoice(stE, lifeE.openChoice.options[g % lifeE.openChoice.options.length].id);
+      var preCh = lifeE.lines.filter(function (ln) { return ln.kind === 'choice'; }).length;
+      if (preCh > 0) silentChoice++;
+      if (lifeE.ageAtDeath >= 40) {
+        interactiveLong++;
+        if (lifeE.openChoiceQueue && lifeE.openChoiceQueue.length >= 2) interactiveDual++;
+      }
+      var qg = 0;
+      while (lifeE.openChoice && !lifeE.complete && qg < 8) {
+        Eng.resolveChoice(stE, lifeE.openChoice.options[g % lifeE.openChoice.options.length].id);
+        qg++;
+      }
     }
     g++;
   }
   var lastE = stE.lives[stE.lives.length - 1];
   if (!lastE || lastE.deathYear < TL.META.axisEnd - 5) earlyEnd++;
 }
-info('手点路径早收束 ' + earlyEnd + '/40');
+info('手点路径早收束 ' + earlyEnd + '/40；静默抉择泄漏 ' + silentChoice);
+info('手点长命双抉择队列 ' + interactiveDual + '/' + interactiveLong);
 if (earlyEnd) fail('手点路径仍早收束 ' + earlyEnd);
 else ok('手点路径能走到轴尾');
+if (silentChoice) fail('手点路径仍有静默抉择行 ' + silentChoice);
+else ok('手点路径无静默抉择');
+if (interactiveLong && interactiveDual / interactiveLong < 0.4) fail('手点长命双抉择队列过少');
+else ok('手点长命双抉择可交互');
 
 /* 回顾出处：fact 或 approx 依据应常亮出 */
 var thinCite = 0;
@@ -477,6 +509,22 @@ var totalCh = 0;
 TL.SEGMENTS.forEach(function (seg) { totalCh += (TL.CONTENT[seg.id].choices || []).length; });
 if (choiceShort > totalCh * 0.55) fail('短提示抉择占比过高');
 else ok('抉择提示长度结构可接受');
+
+/* 1900 开局不得两世就空；近世间隔应收紧 */
+var modernThin = 0;
+var modernSum = 0;
+for (var seedM = 1; seedM <= 40; seedM++) {
+  var stM = Eng.createState({ seed: seedM, startYear: 1900 });
+  Eng.runToModern(stM, 500);
+  modernSum += stM.lives.length;
+  if (stM.lives.length < 5) modernThin++;
+}
+var modernAvg = modernSum / 40;
+info('1900 开局平均世数 ' + modernAvg.toFixed(2) + '；过稀局 ' + modernThin + '/40');
+if (modernAvg < 5.5) fail('1900 开局仍然过稀 avg=' + modernAvg.toFixed(2));
+else ok('1900 开局密度可接受');
+if (modernThin > 12) fail('1900 过稀局过多 ' + modernThin);
+else ok('1900 过稀局可控');
 
 report.push('');
 report.push(errors === 0 ? 'PASS' : 'FAIL errors=' + errors);
