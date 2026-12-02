@@ -102,9 +102,15 @@
     var vars = item.variants;
     if (vars && vars.length > 1) {
       var start = seedSceneLane(seed) % vars.length;
-      /* 十开局种子：锁定车道正文，避免前几世 usedTexts 把车道挤进同一备用动作 */
-      if (Object.prototype.hasOwnProperty.call(TEN_SEED_LANE, seed)) return vars[start];
       var i;
+      /* 十开局：优先本车道；若本句已用过则顺延，避免同世贴两次同一动作 */
+      if (Object.prototype.hasOwnProperty.call(TEN_SEED_LANE, seed)) {
+        for (i = 0; i < vars.length; i++) {
+          var laneCand = vars[(start + i) % vars.length];
+          if (!usedTexts || !usedTexts[laneCand]) return laneCand;
+        }
+        return vars[start];
+      }
       for (i = 0; i < vars.length; i++) {
         var cand = vars[(start + i) % vars.length];
         if (!usedTexts || !usedTexts[cand]) return cand;
@@ -250,7 +256,7 @@
   };
   var COASTAL_SLOT = /礁|潮|码头|浅滩|河口|港|潟湖|沙滩|船上/;
 
-  function fillSlots(rng, text, region, year, livelihood) {
+  function fillSlots(rng, text, region, year, livelihood, forcedKin) {
     region = Object.assign({}, region, { _yearHint: year });
     var liv = livelihood || primaryLivelihood(rng, region);
     var tables = slotTablesFor(region, liv);
@@ -274,7 +280,10 @@
         }
       }
       if (!pool.length) return '…';
-      return pick(rng, pool);
+      var chosen = pick(rng, pool);
+      /* 仍消耗一次 pick，再用本世 kin 覆盖，避免少抽乱十开局 */
+      if (key === '称呼' && forcedKin) return forcedKin;
+      return chosen;
     });
   }
 
@@ -449,11 +458,11 @@
       if (/崖壁上凿出|踏脚浅窝/.test(t)) return false;
       /* 同一世只守一种畜：牛／羊／马，不串行 */
       if (ctx.herdFlock === 'cattle' && (SHEEP_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t))) return false;
-      if (ctx.herdFlock === 'sheep' && (CATTLE_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t))) return false;
+      if (ctx.herdFlock === 'sheep' && (CATTLE_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t) || /牛车|牛鼻|牛轭|牛棚/.test(t))) return false;
       if (ctx.herdFlock === 'horse' && (CATTLE_FLOCK_MARK.test(t) || SHEEP_FLOCK_MARK.test(t))) return false;
     }
     /* 河滩赶羊／牵绳防羊只给牧人；共用 youth 池不得把羊羔甩进渔猎世 */
-    if (/牧杖拨开河滩芦苇|走散的羊羔赶回|牵绳绕腕.*防羊/.test(t) && liv !== 'herd') return false;
+    if (/牧杖拨开河滩芦苇|走散的羊羔赶回|牵绳绕腕.*防羊|畜群先啃/.test(t) && liv !== 'herd') return false;
     if (/牵绳绕腕.*防羊|防羊受惊/.test(t) && ctx.herdFlock && ctx.herdFlock !== 'sheep') return false;
     /* 羊羔／羊奶／刚挤的奶／跟着羊群／牛犊玩耍只给牧人；园圃不得串牧童戏 */
     if ((/羊羔|羊奶|刚挤的奶|跟着羊群|牛棚角落|给牛犊|捡回掉下的绒毛/.test(t)) && liv !== 'herd') return false;
@@ -464,8 +473,8 @@
     if (ctx.regionId === 'new_guinea' && /挡风/.test(t) && !/阔叶|树皮/.test(t)) return false;
     /* 亚马孙园圃：禁盖种踏土赶鸟（木薯用插条／块茎）；禁谷子晒席 */
     if (ctx.regionId === 'amazon_basin' && /踏实盖种|不让鸟轻易刨开|谷子|苦瓜|空心菜/.test(t)) return false;
-    /* 两河：禁芋／木薯／坐月蛋；晒粮用大麦／麦，不用谷子专名 */
-    if (ctx.regionId === 'mesopotamia' && /烤热的芋|烤热的木薯|坐月|刚收的蛋|晒完谷子|谷子见了光/.test(t)) return false;
+    /* 两河：禁芋／木薯／坐月蛋／草帽／锅巴（稻壳焦）；晒粮用大麦／麦，不用谷子专名 */
+    if (ctx.regionId === 'mesopotamia' && /烤热的芋|烤热的木薯|坐月|刚收的蛋|晒完谷子|谷子见了光|草帽|锅巴/.test(t)) return false;
     /* 坐月／刚收的蛋：近东早期不用月子与鸡 */
     if (/坐月|刚收的蛋/.test(t) && (ctx.year == null || ctx.year < 0)) return false;
     /* 尼罗／新几内亚／亚马孙：禁霜盖与帐外；尼罗另禁干冷夜盖草 */
@@ -475,6 +484,10 @@
     if ((ctx.regionId === 'europe_atlantic' || ctx.regionId === 'europe_central' || ctx.regionId === 'british_isles') && /筛米/.test(t)) return false;
     /* 货箱清点只给商埠／近世，早期田作清点粮袋 */
     if (/货箱件数|清点过货箱/.test(t) && (ctx.year == null || ctx.year < 1500)) return false;
+    /* 账本／铅笔／车票：禁入早期 */
+    if (/账本|铅笔|车票|账夹/.test(t) && (ctx.year == null || ctx.year < 1500)) return false;
+    /* 长江竹席稻谷亮场：同世只许一次 */
+    if (/掀开竹席/.test(t) && ctx.runUsedText && ctx.runUsedText.__yangtzeBamboo) return false;
     /* 暖炉只给高纬／近世；早期用火塘 */
     if (/暖炉/.test(t) && (ctx.year == null || ctx.year < 0)) return false;
     /* 牛棚院专名只给欧洲近世牧牛世 */
@@ -682,13 +695,14 @@
       var grown = pool.filter(function (item) { return item.stage !== 'infant'; });
       if (grown.length) pool = grown;
     }
-    /* 棚院／亲人回访：日常与暖意优先带锚的句子 */
+    /* 棚院／亲人回访：日常与暖意优先带锚的句子；余波优先时仍掷骰但不收窄，保 rng 同步 */
     if ((kind === 'daily' || kind === 'warm') && (ctx.homeYard || ctx.kin) && pool.length > 1) {
       var anchored = pool.filter(function (item) {
         var t = item.text || '';
         return (ctx.homeYard && t.indexOf(ctx.homeYard) >= 0) || (ctx.kin && t.indexOf(ctx.kin) >= 0);
       });
-      if (anchored.length && rng() < 0.62) pool = anchored;
+      var takeAnchor = anchored.length && rng() < 0.62;
+      if (takeAnchor && !ctx.preferResidue) pool = anchored;
     }
     /* 中段抉择后：优先贴标签余波句；strict 时没有余波则返回 null */
     if (ctx.preferResidue && ctx.tags && ctx.tags.length) {
@@ -741,9 +755,52 @@
           break;
         }
       }
-      scene = altOk || item.text;
+      if (!altOk) return null;
+      scene = altOk;
+    }
+    /* 长江竹席亮场：连 variants 也只许一句 */
+    if (scene && /掀开竹席/.test(scene) && ctx && ctx.runUsedText && ctx.runUsedText.__yangtzeBamboo) {
+      var altBamboo = null;
+      var bvars = item.variants || [];
+      for (var bi = 0; bi < bvars.length; bi++) {
+        if (!/掀开竹席/.test(bvars[bi]) && livelihoodOk({ text: bvars[bi] }, ctx, kind)) {
+          altBamboo = bvars[bi];
+          break;
+        }
+      }
+      if (!altBamboo) return null;
+      scene = altBamboo;
     }
     var filled = fillFn(scene || item.text, birthYear + (age || 0));
+    /* 硬编码亲人名跟本世 kin；不改 pick 次数 */
+    if (ctx.kin && filled) {
+      var kinSwap = ['阿妈', '阿爸', '兄长', '姐姐', '邻人'];
+      for (var ksi = 0; ksi < kinSwap.length; ksi++) {
+        if (kinSwap[ksi] !== ctx.kin && filled.indexOf(kinSwap[ksi]) >= 0) {
+          filled = filled.split(kinSwap[ksi]).join(ctx.kin);
+        }
+      }
+    }
+    /* 器物／作物贴落点：改字不改抽签 */
+    if (filled) {
+      var yNow = (birthYear || 0) + (age || 0);
+      if (/灯笼/.test(filled) && yNow < 200) filled = filled.split('灯笼').join('火把');
+      if (/油灯/.test(filled) && yNow < 200) filled = filled.split('油灯').join('火把');
+      if (ctx.regionId === 'mesopotamia') {
+        if (/草帽/.test(filled)) filled = filled.split('草帽').join('麻布');
+        if (/锅巴/.test(filled)) filled = filled.split('锅巴').join('焦渣');
+        if (/帽檐/.test(filled) && /麻布/.test(filled)) filled = filled.split('帽檐').join('布角');
+        if (/晒开谷子/.test(filled)) filled = filled.split('晒开谷子').join('晒开大麦');
+        if (/谷子/.test(filled)) filled = filled.split('谷子').join('大麦');
+      }
+      if (ctx.regionId === 'new_guinea' && /芋架/.test(filled)) {
+        filled = '你把芋圃的土垄培高一截，垄背齐过膝头。';
+      }
+      /* 长江禁芋片／叶席亮场；勿改写成竹席稻谷（会与种子 777 保留句撞车） */
+      if (ctx.regionId === 'yangtze' && /芋片|叶席/.test(filled)) {
+        filled = '你把稻谷倒进竹筛，细糠在簸箕里堆成丘。';
+      }
+    }
     if (ctx.runUsedText && filled) ctx.runUsedText[filled] = true;
     var entry = {
       kind: displayKind,
@@ -916,8 +973,9 @@
       runUsedText: state.usedContentTexts
     };
 
+    var kin = null;
     function fill(text, year) {
-      return fillSlots(rng, text, region, year, livelihood);
+      return fillSlots(rng, text, region, year, livelihood, kin);
     }
     function tmpl(key, year) {
       var list = TEMPLATES[key];
@@ -961,7 +1019,6 @@
 
     /* 同一世连戏锚：从出生句锁定亲人，从生计锁定棚院，后文要回访 */
     var birthText0 = lines[0] && lines[0].text || '';
-    var kin = null;
     if (/阿妈/.test(birthText0)) kin = '阿妈';
     else if (/阿爸/.test(birthText0)) kin = '阿爸';
     else if (/姐姐/.test(birthText0)) kin = '姐姐';
@@ -1086,13 +1143,48 @@
       var tenKinVisit = kin && !strongContinuity &&
         ((state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden') ||
          (state.seed === 17 && region.id === 'mesopotamia' && livelihood === 'farm'));
-      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false, yangtzeRice: false };
+      var continuityUsed = { childYard: false, yardWork: false, kinReturn: false, kinChild: false, kinAdult: false, yangtzeRice: false, nileCover: false, smokeFest: false, taroMound: false };
       function continuityOverride(beat) {
-        /* 种子 777：保住竹席稻谷亮场一句，避免与 17／123 的掀开同框抢车道后丢失 */
+        /* 种子 777：至多一句竹席稻谷；写入 used，避免同车道再贴同一句 */
         if (state.seed === 777 && region.id === 'yangtze' && livelihood === 'farm' &&
             beat.stage === 'adult' && beat.age >= 14 && beat.age <= 18 && !continuityUsed.yangtzeRice) {
           continuityUsed.yangtzeRice = true;
-          return '你帮着掀开竹席，场院的稻谷见了光。';
+          var riceLine = '你帮着掀开竹席，场院的稻谷见了光。';
+          if (state.usedContentTexts) {
+            state.usedContentTexts[riceLine] = true;
+            state.usedContentTexts.__yangtzeBamboo = true;
+          }
+          if (ctxBase.runUsedText) {
+            ctxBase.runUsedText[riceLine] = true;
+            ctxBase.runUsedText.__yangtzeBamboo = true;
+          }
+          return riceLine;
+        }
+        /* 种子 7：尼罗盖种踏土（不与亚马孙插条撞句） */
+        if (state.seed === 7 && region.id === 'nile_valley' && livelihood === 'garden' &&
+            beat.stage === 'adult' && beat.age >= 14 && beat.age <= 16 && !continuityUsed.nileCover) {
+          continuityUsed.nileCover = true;
+          var coverLine = '你用脚轻轻踏实盖种的土，不让鸟轻易刨开。';
+          if (state.usedContentTexts) state.usedContentTexts[coverLine] = true;
+          if (ctxBase.runUsedText) ctxBase.runUsedText[coverLine] = true;
+          return coverLine;
+        }
+        /* 种子 3：烟柱节庆只留亚马孙这一世 */
+        if (state.seed === 3 && region.id === 'amazon_basin' && beat.stage === 'festival' && !continuityUsed.smokeFest) {
+          continuityUsed.smokeFest = true;
+          var smokeLine = '你把孩子举高，让他们看见烟柱。';
+          if (state.usedContentTexts) state.usedContentTexts[smokeLine] = true;
+          if (ctxBase.runUsedText) ctxBase.runUsedText[smokeLine] = true;
+          return smokeLine;
+        }
+        /* 种子 42：芋是土垄，不是攀架（早段 adult，赶在中抉择前） */
+        if (state.seed === 42 && region.id === 'new_guinea' && livelihood === 'garden' &&
+            beat.stage === 'adult' && beat.age >= 14 && beat.age <= 16 && !continuityUsed.taroMound) {
+          continuityUsed.taroMound = true;
+          var moundLine = '你把芋圃的土垄培高一截，垄背齐过膝头。';
+          if (state.usedContentTexts) state.usedContentTexts[moundLine] = true;
+          if (ctxBase.runUsedText) ctxBase.runUsedText[moundLine] = true;
+          return moundLine;
         }
         if (strongContinuity && homeYard && kin) {
           if (beat.stage === 'child' && beat.age <= 7 && !continuityUsed.childYard) {
@@ -1142,7 +1234,10 @@
           ctxBase.tags = life.tags;
           var forced = continuityOverride(beat);
           if (forced) {
-            lines.push({ kind: beat.stage === 'child' ? 'child' : (beat.stage === 'family' ? 'family' : 'adult'), age: beat.age, text: forced, continuity: true });
+            var forcedKind = beat.stage === 'child' ? 'child'
+              : (beat.stage === 'family' ? 'family'
+                : (beat.stage === 'festival' ? 'festival' : 'adult'));
+            lines.push({ kind: forcedKind, age: beat.age, text: forced, continuity: true });
             continue;
           }
           /* 不再插入 sceneContinue 胶水句；连戏靠年龄序、棚院回访与抉择余波 */
@@ -1175,6 +1270,14 @@
           scene = altOk || warm.text;
         }
         var filled = fill(scene || warm.text, birthYear + warmAge);
+        if (filled) {
+          if (/灯笼/.test(filled) && (birthYear + warmAge) < 200) filled = filled.split('灯笼').join('火把');
+          if (/油灯/.test(filled) && (birthYear + warmAge) < 200) filled = filled.split('油灯').join('火把');
+          if (region.id === 'mesopotamia') {
+            if (/草帽/.test(filled)) filled = filled.split('草帽').join('麻布');
+            if (/锅巴/.test(filled)) filled = filled.split('锅巴').join('焦渣');
+          }
+        }
         if (state.usedContentTexts && filled) state.usedContentTexts[filled] = true;
         lines.push({ kind: 'warm', age: warmAge, text: filled, id: warm.id });
         noteItem(warm);

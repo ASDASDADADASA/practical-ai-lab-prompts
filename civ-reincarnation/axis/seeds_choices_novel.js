@@ -4284,7 +4284,7 @@ module.exports={choices:[
       {
         "id": "a",
         "text": "你用毯子闷灭，舍不得水",
-        "consequence": "火灭了，毯子废了",
+        "consequence": "火灭了，毯子废了，毯边焦了一圈",
         "tags": [
           "cx_1qqq79e"
         ]
