@@ -399,13 +399,14 @@
   }
 
   /* 生计×区域串味：日常／暖意／抉择不得把东亚玩具、帆角救漂、田头农具甩到错人生 */
-  var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道|竹杯|温蜜水|蜜水/;
+  var EAST_SETTLED_MARK = /纺锤|鸡毛掸|私塾|春联|社戏|油彩|科举|通事|豆秸|竹马|福字|算盘|算筹|斗笠|火漆|竹筹|腊八|粽子|月饼|龙灯|年夜饭|重阳|端午|衙门|诏书|驰道|竹杯|温蜜水|蜜水/;
   var SAIL_ISLAND_MARK = /帆角|信风|救漂葫芦|舷外|环礁|晒鱼|潮退|救漂|出海的人把帆|迎来的信风/;
   var FARM_FIELD_MARK = /扬谷|田头|谷种|麦收|田埂|豆秸剑|织布|守铺|豇豆|蒜瓣|稻|谷仓|浆果|草帽|收菜|垄间|垄上|菜畦|麦秸|粪筐|谷壳|谷子|田垄|稻田|麦田|拔萝卜|浸种|豆荚|畦宽|犁铧|麦捆|锄柄|连枷|水田|秧苗|扬谷/;
   var FISH_WORK_MARK = /鱼梁|鱼腹|熏架|渔网|鱼鳃|牡蛎|鱼钩|延绳|补网|鱼干|鱼标|蟹螯|鱼获|潮池里的小鱼|收网|撒网|鱼鳞|鱼串|晒干鱼/;
   var HERD_ROPE_BAN = /勒进掌心|绳股勒进|筐绳勒进/;
   var SHEEP_FLOCK_MARK = /羊羔|羊毛|羊群|羊圈|赶羊|牧羊|绵羊|山羊|公羊|屠羊|羊皮|羊粪|羊奶|走散的羊/;
   var CATTLE_FLOCK_MARK = /牛绳|牛轭|牛群|耕牛|犊牛|母牛|阉牛|牛栏|牛棚|牛粪|挤牛奶|奶牛|挽牛/;
+  var HORSE_FLOCK_MARK = /马鬃|马鞍|鞍桥|辔头|马厩|马蹄|梳马|马群|拴马|马驹|骑马|马鞭/;
   var HUNT_WILD_MARK = /迁营|火种埋进灰|兽径|白蚁丘|岩棚|猎队|兽皮披|迁营前/;
   /* 极地禁温带物象：树洞／竹桑蝉／瓜果田园等 */
   var TEMPERATE_MARK = /竹杯|蜜水|草帽|浆果|豇豆|蒜瓣|葡萄|稻田|桑|蝉|收菜|垄间|菜畦|树洞|干涸的树|竹林|梅雨|蝉鸣|柳树|桃树|杏花|禾苗|藤蔓|竹笛|木勺敲|菜叶|花盆|萝卜|麦田|稻穗|桑叶|葡萄园|竹马|私塾/;
@@ -430,9 +431,10 @@
     if (liv === 'herd') {
       if (FISH_WORK_MARK.test(t) || FARM_FIELD_MARK.test(t) || HERD_ROPE_BAN.test(t)) return false;
       if (/崖壁上凿出|踏脚浅窝/.test(t)) return false;
-      /* 同一世只守一种畜：牛或羊，不串行 */
-      if (ctx.herdFlock === 'cattle' && SHEEP_FLOCK_MARK.test(t)) return false;
-      if (ctx.herdFlock === 'sheep' && CATTLE_FLOCK_MARK.test(t)) return false;
+      /* 同一世只守一种畜：牛／羊／马，不串行 */
+      if (ctx.herdFlock === 'cattle' && (SHEEP_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t))) return false;
+      if (ctx.herdFlock === 'sheep' && (CATTLE_FLOCK_MARK.test(t) || HORSE_FLOCK_MARK.test(t))) return false;
+      if (ctx.herdFlock === 'horse' && (CATTLE_FLOCK_MARK.test(t) || SHEEP_FLOCK_MARK.test(t))) return false;
     }
     /* 河滩赶羊只给牧人；共用 youth 池不得把羊羔甩进渔猎世 */
     if (/牧杖拨开河滩芦苇|走散的羊羔赶回/.test(t) && liv !== 'herd') return false;
@@ -797,8 +799,12 @@
     var sources = [];
     var recapBits = [];
     var tags = [];
-    /* 牧世锁定畜种：牛／羊二选一，日常句不混用 */
-    var herdFlock = livelihood === 'herd' ? (rng() < 0.5 ? 'cattle' : 'sheep') : null;
+    /* 牧世锁定畜种：牛／羊／马三选一，日常句不混用 */
+    var herdFlock = null;
+    if (livelihood === 'herd') {
+      var flockRoll = rng();
+      herdFlock = flockRoll < 0.34 ? 'cattle' : (flockRoll < 0.67 ? 'sheep' : 'horse');
+    }
 
     var ctxBase = {
       segmentId: segs.id,
