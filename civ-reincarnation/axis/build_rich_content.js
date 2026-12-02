@@ -14,8 +14,21 @@ var worldPad = require('./seeds_world_people_pad.js');
 var worldLived = require('./seeds_world_lived.js');
 function isLectureLine(t) {
   t = String(t || '');
+  /* 通史字幕腔：禁止「你听见——…」伪现场 */
+  if (/你听见——/.test(t)) return true;
   if (/你|听见|看见|门口|夜里|井边|渡口|站台|巷|鞋|碗|袋|绳|灯芯|薯窖|淡水罐/.test(t)) return false;
   return /综述|通史|政治局面|见于正史|见于纪传|见于铭文|格局|传统可见|起讫|具体年代宽估|已有灌溉|存在新石器|进入繁荣|文书与神庙|宫殿经济|礼器与高等级|牧农渔猎生活延续|航海贸易更活跃|逐渐更常见|文字材料开始增多|改变.*格局|进入希伯来|成为东西方|通史写作|扩张至更大|豪强与边防|连接南亚|传播并引发|人群生活延续|行政与信仰|战事与人口|长期对峙|进入更复杂|更广传播|大规模人群迁徙|崩溃改变|城市文明持续|贸易联系加强/.test(t);
+}
+
+/* 第三人称旁白 → 贴身动作／看见；禁止再贴「你听见——」字幕 */
+function asLivedBeside(text) {
+  var t = String(text || '').replace(/[。．]+$/g, '').trim();
+  if (!t) return null;
+  if (/你听见——/.test(t)) t = t.replace(/^你听见——/, '');
+  if (/^你/.test(t) || /你把|你看见|你听见[^—－]|你在|你用|你去|你蹲|你路过|你帮|你跟着/.test(t)) {
+    return t + '。';
+  }
+  return null;
 }
 var eraFlavor = require('./seeds_era_flavor.js');
 var hand = require('./seeds_handcrafted.js');
@@ -611,12 +624,10 @@ function buildSegment(seg, idx, pools, usedGlobal) {
   pad.world.forEach(function (item) {
     if (world.length >= 28) return;
     if (isLectureLine(item.text)) return;
-    /* pad 里非现场句改写成听见／看见框架太重：能过现场检测的才收 */
-    if (!/你|听见|看见|门口|夜里|井边|渡口|狗先|灯芯|石板|淡水|排队|贝壳|烟|仓|歌谣|铁渣/.test(item.text)) {
-      item = Object.assign({}, item, {
-        text: '你听见——' + String(item.text || '').replace(/。$/, '') + '。'
-      });
-    }
+    var lived = asLivedBeside(item.text);
+    if (!lived) return; /* 非贴身旁白：跳过，禁止「你听见——」字幕回填 */
+    item = Object.assign({}, item, { text: lived });
+    if (isLectureLine(item.text)) return;
     world.push(ensureZones(Object.assign({ id: sid + '_world_' + String(world.length + 1).padStart(2, '0') }, item)));
   });
   pad.people.forEach(function (item) {

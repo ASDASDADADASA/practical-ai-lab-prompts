@@ -41,6 +41,8 @@
   function isLectureText(text, kind) {
     var t = String(text || '');
     if (!t) return true;
+    /* 「你听见——」是通史字幕，不是贴身现场 */
+    if (/你听见——/.test(t)) return true;
     /* 贴身现场框架才算非讲义（避免「有人群」误伤成「有人」） */
     if (/你|听见|看见|门口|手里|脚底|路旁|耳边|肩头|汗|碗沿|席角|火旁|井边|渡口|告示|货郎|墙根|门缝|手套|雪墙|挡风/.test(t)) {
       return false;

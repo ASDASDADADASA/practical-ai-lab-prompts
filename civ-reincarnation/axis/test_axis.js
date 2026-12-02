@@ -571,7 +571,9 @@ else ok('1900 过稀局可控');
 
 /* 贴身世界／抉择余波；禁止 sceneContinue 胶水进入已玩世流 */
 var SCENE_GLUE_RE = /还想着刚才|顺着同一条路|方才的决定|刚才的脚印|同一缕烟|话在喉头|压在舌底|刚才碰过的东西|那件事没说完/;
+var CAPTION_WORLD_RE = /你听见——/;
 var glueHits = 0;
+var captionHits = 0;
 var lectureWorld = 0;
 var worldLines = 0;
 var worldLived = 0;
@@ -585,6 +587,7 @@ for (var seedA = 1; seedA <= 30; seedA++) {
     if (life.infantOnly) return;
     life.lines.forEach(function (ln) {
       if (ln.link || SCENE_GLUE_RE.test(ln.text || '')) glueHits++;
+      if (CAPTION_WORLD_RE.test(ln.text || '')) captionHits++;
       if (ln.kind === 'world' || ln.kind === 'people') {
         if (Eng.isLectureText(ln.text, ln.kind)) lectureWorld++;
       }
@@ -614,9 +617,11 @@ for (var seedB = 1; seedB <= 30; seedB++) {
     });
   });
 }
-info('胶水句 ' + glueHits + '；泛worldBeside回退 ' + besideFallback + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown + '；缺residue ' + residueMissing);
+info('胶水句 ' + glueHits + '；字幕腔你听见—— ' + captionHits + '；泛worldBeside回退 ' + besideFallback + '；讲义 ' + lectureWorld + '/' + worldLines + '；现场世界 ' + worldLived + '；缺抉择余波 ' + echoMissing + '/' + choiceGrown + '；缺residue ' + residueMissing);
 if (glueHits > 0) fail('已玩世流仍含 sceneContinue 胶水 ' + glueHits);
 else ok('已玩世流无 sceneContinue 胶水');
+if (captionHits > 0) fail('已玩世流仍含字幕腔「你听见——」 ' + captionHits);
+else ok('已玩世流无字幕腔「你听见——」');
 if (besideFallback > 0) fail('仍有泛 worldBeside 回退 ' + besideFallback);
 else ok('无泛 worldBeside 回退');
 if (worldLines && lectureWorld / worldLines > 0.08) fail('讲义世界层占比过高');
